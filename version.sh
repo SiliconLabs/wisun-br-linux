@@ -17,7 +17,7 @@ GIT_LABEL="$(git -C $SRC_DIR describe \
                  --tags --dirty \
                  --match 'v[0-9]*' \
                  --match 'private/v[0-9]*' ||
-             echo '<unknown version>')"
+             echo $(grep -E '^v[0-9]+' "$SRC_DIR/CHANGES.md" | head -1)-unknown)"
 
 cat << EOF > $VERSION_FILE.tmp
 /* SPDX-License-Identifier: LicenseRef-MSLA */
