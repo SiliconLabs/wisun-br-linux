@@ -18,6 +18,7 @@
 #include <stdbool.h>
 
 #include "common/named_values.h"
+#include "common/config.h"
 
 enum {
     // Value of domains is specified by the Wi-SUN specification
@@ -70,6 +71,19 @@ enum {
     MODULATION_UNDEFINED,
 };
 
+struct ws_regdb_cfg {
+    int reg_domain;
+    int phy_op_mode;
+    int phy_op_class;
+    int phy_mode_id;
+    int chan_plan_id;
+    int chan0_freq_hz;
+    int chan_spacing_hz;
+    int chan_count;
+};
+
+extern const struct option_struct ws_regdb_opts[];
+
 struct phy_params {
     uint8_t rail_phy_mode_id;
     uint8_t phy_mode_id;
@@ -100,7 +114,6 @@ struct chan_params {
 extern const int valid_ws_modes[];
 extern const int valid_ws_phy_mode_ids[];
 extern const int valid_ws_classes[];
-extern const int valid_ws_chan_plan_ids[];
 extern const struct name_value valid_ws_domains[];
 extern const struct name_value valid_fsk_modulation_indexes[];
 
@@ -114,6 +127,7 @@ const struct chan_params *ws_regdb_chan_params(int reg_domain, int chan_plan_id,
 int ws_regdb_chan_spacing_id(int val);
 int ws_regdb_chan_spacing_from_id(int id);
 
+void ws_regdb_cfg_check(const struct ws_regdb_cfg *cfg);
 bool ws_regdb_is_std(uint8_t reg_domain, uint8_t phy_mode_id);
 
 int ws_regdb_frame_duration_ms(const struct phy_params *phy, size_t len);

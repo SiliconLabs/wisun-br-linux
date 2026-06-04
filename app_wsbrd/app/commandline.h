@@ -46,18 +46,11 @@ struct wsbrd_conf {
     char ws_name[33]; // null-terminated string of 32 chars
     int  ws_size;
     int  join_node_count;
-    int  ws_domain;
-    int  ws_mode;
-    int  ws_class;
+    struct ws_regdb_cfg ws_regdb;
     int  ws_regional_regulation;
     struct duty_cycle_cfg duty_cycle;
-    int  ws_chan0_freq;
-    int  ws_chan_spacing;
-    int  ws_chan_count;
     uint8_t ws_allowed_channels[WS_CHAN_MASK_LEN];
     uint8_t ws_custom_allowed_channels[WS_CHAN_MASK_LEN];
-    int  ws_phy_mode_id;
-    int  ws_chan_plan_id;
     // -1 for base mode +1 for sentinel
     uint8_t ws_phy_op_modes[FIELD_MAX(WS_MASK_POM_COUNT) - 1 + 1];
 

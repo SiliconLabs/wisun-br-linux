@@ -188,7 +188,7 @@ struct wsrd g_wsrd = {
     // Arbitrary default values
     .config.rpl_compat = true,
     .config.tun_autoconf = true,
-    .config.ws_domain = REG_DOMAIN_UNDEF,
+    .config.ws_regdb.reg_domain = REG_DOMAIN_UNDEF,
     .config.ws_uc_dwell_interval_ms = 255,
     .config.ws_allowed_channels = { [0 ... sizeof(g_wsrd.config.ws_allowed_channels) - 1] = 0xff },
     .config.color_output = -1,
@@ -500,25 +500,25 @@ static void wsrd_init_radio(struct wsrd *wsrd)
     struct chan_params *chan_params;
     int chan_fixed;
 
-    wsrd->ws.phy.params = ws_regdb_phy_params(wsrd->config.ws_phy_mode_id,
-                                              wsrd->config.ws_mode);
+    wsrd->ws.phy.params = ws_regdb_phy_params(wsrd->config.ws_regdb.phy_mode_id,
+                                              wsrd->config.ws_regdb.phy_op_mode);
     BUG_ON(!wsrd->ws.phy.params);
     wsrd->ws.phy.tx_power_dbm = wsrd->config.rcp.tx_power_dbm;
     wsrd->ws.phy.tx_attempts = wsrd->config.rcp.csma.frame_retries + 1;
-    wsrd->ws.fhss.chan_params = rail_get_chan_params(&wsrd->ws.rcp, wsrd->config.ws_domain,
-                                                     wsrd->config.ws_chan_plan_id,
-                                                     wsrd->config.ws_class,
+    wsrd->ws.fhss.chan_params = rail_get_chan_params(&wsrd->ws.rcp, wsrd->config.ws_regdb.reg_domain,
+                                                     wsrd->config.ws_regdb.chan_plan_id,
+                                                     wsrd->config.ws_regdb.phy_op_class,
                                                      wsrd->ws.phy.params);
     if (!wsrd->ws.fhss.chan_params) {
         chan_params = zalloc(sizeof(*chan_params));
-        chan_params->reg_domain   = wsrd->config.ws_domain;
-        chan_params->chan0_freq   = wsrd->config.ws_chan0_freq;
-        chan_params->chan_spacing = wsrd->config.ws_chan_spacing;
-        chan_params->chan_count   = wsrd->config.ws_chan_count;
+        chan_params->reg_domain   = wsrd->config.ws_regdb.reg_domain;
+        chan_params->chan0_freq   = wsrd->config.ws_regdb.chan0_freq_hz;
+        chan_params->chan_spacing = wsrd->config.ws_regdb.chan_spacing_hz;
+        chan_params->chan_count   = wsrd->config.ws_regdb.chan_count;
         wsrd->ws.fhss.chan_params = chan_params;
         wsrd->ws.fhss.chan_plan = 1;
     } else {
-        wsrd->ws.fhss.chan_plan = wsrd->config.ws_chan_plan_id ? 2 : 0;
+        wsrd->ws.fhss.chan_plan = wsrd->config.ws_regdb.chan_plan_id ? 2 : 0;
     }
     wsrd->ws.fhss.uc_dwell_interval = wsrd->config.ws_uc_dwell_interval_ms;
     ws_chan_mask_calc_reg(wsrd->ws.fhss.uc_chan_mask, wsrd->ws.fhss.chan_params);

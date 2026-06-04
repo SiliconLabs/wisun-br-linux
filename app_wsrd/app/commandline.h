@@ -43,15 +43,8 @@ struct wsrd_conf {
     struct trickle_cfg disc_cfg;
     int pan_timeout_s;
 
-    int  ws_domain;
-    int  ws_phy_mode_id;
-    int  ws_chan_plan_id;
-    int  ws_mode;
-    int  ws_class;
+    struct ws_regdb_cfg ws_regdb;
     struct duty_cycle_cfg duty_cycle;
-    int  ws_chan0_freq;
-    int  ws_chan_spacing;
-    int  ws_chan_count;
     uint8_t ws_allowed_channels[WS_CHAN_MASK_LEN];
     uint8_t ws_custom_allowed_channels[WS_CHAN_MASK_LEN];
     bool enable_apc;

@@ -73,14 +73,6 @@ void parse_commandline(struct dc_cfg *config, int argc, char *argv[])
         { "tun_autoconf",                  offsetof(struct dc_cfg, tun_autoconf),                     conf_set_bool,        NULL },
         { "user",                          offsetof(struct dc_cfg, user),                             conf_set_string,      (void *)sizeof(config->user) },
         { "group",                         offsetof(struct dc_cfg, group),                            conf_set_string,      (void *)sizeof(config->group) },
-        { "domain",                        offsetof(struct dc_cfg, ws_domain),                        conf_set_enum,        &valid_ws_domains },
-        { "mode",                          offsetof(struct dc_cfg, ws_mode),                          conf_set_enum_int_hex, &valid_ws_modes },
-        { "phy_mode_id",                   offsetof(struct dc_cfg, ws_phy_mode_id),                   conf_set_enum_int,    &valid_ws_phy_mode_ids },
-        { "class",                         offsetof(struct dc_cfg, ws_class),                         conf_set_enum_int,    &valid_ws_classes },
-        { "chan_plan_id",                  offsetof(struct dc_cfg, ws_chan_plan_id),                  conf_set_enum_int,    &valid_ws_chan_plan_ids },
-        { "chan0_freq",                    offsetof(struct dc_cfg, ws_chan0_freq),                    conf_set_number,      NULL },
-        { "chan_spacing",                  offsetof(struct dc_cfg, ws_chan_spacing),                  conf_set_number,      NULL },
-        { "chan_count",                    offsetof(struct dc_cfg, ws_chan_count),                    conf_set_number,      NULL },
         { "allowed_channels",              offsetof(struct dc_cfg, ws_allowed_channels),              conf_set_bitmask,     NULL },
         { "custom_allowed_channels",       offsetof(struct dc_cfg, ws_custom_allowed_channels),       conf_set_bitmask,     NULL },
         { "unicast_dwell_interval",        offsetof(struct dc_cfg, ws_uc_dwell_interval_ms),          conf_set_number,      &valid_uc_dwell_interval },
@@ -98,6 +90,7 @@ void parse_commandline(struct dc_cfg *config, int argc, char *argv[])
     };
     const struct option_group opt_groups[] = {
         { dc_opts,    config },
+        { ws_regdb_opts, &config->ws_regdb },
         { trace_opts, &g_enabled_traces },
         { rcp_opts,   &config->rcp },
         { }
@@ -179,33 +172,11 @@ void parse_commandline(struct dc_cfg *config, int argc, char *argv[])
         WARN("user is set while group is not: privileges will not be dropped if started as root");
     if (config->list_rf_configs)
         return;
-    if (config->ws_chan0_freq || config->ws_chan_spacing || config->ws_chan_count) {
-        if (config->ws_domain != REG_DOMAIN_UNDEF || config->ws_class || config->ws_chan_plan_id)
-            FATAL(1, "custom channel plan is exclusive with \"class\", \"chan_plan_id\" and \"domain\"");
-        if (!config->ws_chan0_freq)
-            FATAL(1, "custom channel plan needs \"chan0_freq\"");
-        if (!config->ws_chan_spacing)
-            FATAL(1, "custom channel plan needs \"chan_spacing\"");
-        if (!config->ws_chan_count)
-            FATAL(1, "custom channel plan needs \"chan_count\"");
-    } else {
+    ws_regdb_cfg_check(&config->ws_regdb);
+    if (!config->ws_regdb.chan0_freq_hz) {
         if (memzcmp(config->ws_custom_allowed_channels, sizeof(config->ws_custom_allowed_channels)))
             FATAL(1, "\"custom_allowed_channels\" can only be used with custom channel plan");
-        if (config->ws_domain == REG_DOMAIN_UNDEF)
-            FATAL(1, "missing \"domain\" parameter");
-        if (!config->ws_class && !config->ws_chan_plan_id)
-            FATAL(1, "missing \"chan_plan_id\" parameter");
     }
-    if (!config->ws_mode && !config->ws_phy_mode_id)
-        FATAL(1, "missing \"phy_mode_id\" parameter");
-    if (config->ws_mode && config->ws_phy_mode_id)
-        FATAL(1, "\"phy_mode_id\" and \"mode\" are mutually exclusive");
-    if (config->ws_class && config->ws_chan_plan_id)
-        FATAL(1, "\"chan_plan_id\" and \"class\" are mutually exclusive");
-    if (config->ws_class && config->ws_phy_mode_id)
-        WARN("mix FAN 1.1 \"phy_mode_id\" with FAN 1.0 \"class\"");
-    if (config->ws_chan_plan_id && !config->ws_phy_mode_id)
-        WARN("mix FAN 1.0 \"mode\" with FAN 1.1 \"chan_plan_id\"");
     if (memzcmp(config->target_id, sizeof(config->target_id)) && !eui64_is_bc(&config->target_eui64))
         FATAL(1, "\"target_id\" and \"target_eui64\" are mutually exclusive");
     if (memzcmp(config->target_id, sizeof(config->target_id)) && memzcmp(config->target_pmk, sizeof(config->target_pmk)))

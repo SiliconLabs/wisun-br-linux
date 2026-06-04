@@ -153,16 +153,8 @@ void parse_commandline(struct wsbrd_conf *config, int argc, char *argv[],
         { "network_name",                  offsetof(struct wsbrd_conf, ws_name),                          conf_set_string,      (void *)sizeof(config->ws_name) },
         { "size",                          offsetof(struct wsbrd_conf, ws_size),                          conf_set_enum,        &valid_ws_size },
         { "join_node_count",               offsetof(struct wsbrd_conf, join_node_count),                  conf_set_number,      &valid_uint16 },
-        { "domain",                        offsetof(struct wsbrd_conf, ws_domain),                        conf_set_enum,        &valid_ws_domains },
-        { "mode",                          offsetof(struct wsbrd_conf, ws_mode),                          conf_set_enum_int_hex, &valid_ws_modes },
-        { "phy_mode_id",                   offsetof(struct wsbrd_conf, ws_phy_mode_id),                   conf_set_enum_int,    &valid_ws_phy_mode_ids },
         { "phy_operating_modes",           offsetof(struct wsbrd_conf, ws_phy_op_modes),                  conf_set_phy_op_modes, &valid_ws_phy_mode_ids },
-        { "class",                         offsetof(struct wsbrd_conf, ws_class),                         conf_set_enum_int,    &valid_ws_classes },
-        { "chan_plan_id",                  offsetof(struct wsbrd_conf, ws_chan_plan_id),                  conf_set_enum_int,    &valid_ws_chan_plan_ids },
         { "regional_regulation",           offsetof(struct wsbrd_conf, ws_regional_regulation),           conf_set_enum,        &valid_ws_regional_regulations },
-        { "chan0_freq",                    offsetof(struct wsbrd_conf, ws_chan0_freq),                    conf_set_number,      NULL },
-        { "chan_spacing",                  offsetof(struct wsbrd_conf, ws_chan_spacing),                  conf_set_number,      NULL },
-        { "chan_count",                    offsetof(struct wsbrd_conf, ws_chan_count),                    conf_set_number,      NULL },
         { "allowed_channels",              offsetof(struct wsbrd_conf, ws_allowed_channels),              conf_set_bitmask,     NULL },
         { "custom_allowed_channels",       offsetof(struct wsbrd_conf, ws_custom_allowed_channels),       conf_set_bitmask,     NULL },
         { "pan_id",                        offsetof(struct wsbrd_conf, ws_pan_id),                        conf_set_number,      &valid_pan_id },
@@ -191,6 +183,7 @@ void parse_commandline(struct wsbrd_conf *config, int argc, char *argv[],
     };
     const struct option_group opt_groups[] = {
         { wsbrd_opts,      config },
+        { ws_regdb_opts,   &config->ws_regdb },
         { trace_opts,      &g_enabled_traces },
         { storage_opts,    &g_storage_prefix },
         { auth_opts,       &config->auth },
@@ -232,9 +225,7 @@ void parse_commandline(struct wsbrd_conf *config, int argc, char *argv[],
 
     // Keep these values in sync with examples/wsbrd.conf
     config->tun_autoconf = true;
-    config->ws_class = 0;
-    config->ws_domain = REG_DOMAIN_UNDEF;
-    config->ws_mode = 0;
+    config->ws_regdb.reg_domain = REG_DOMAIN_UNDEF;
     config->ws_size = WS_NETWORK_SIZE_AUTO;
     config->join_node_count = 0;
     config->ws_pan_id = -1;
@@ -304,15 +295,15 @@ void parse_commandline(struct wsbrd_conf *config, int argc, char *argv[],
                 break;
             case 'd':
                 strcpy(info.key, "domain");
-                conf_set_enum(&info, &config->ws_domain, valid_ws_domains);
+                conf_set_enum(&info, &config->ws_regdb.reg_domain, valid_ws_domains);
                 break;
             case 'm':
                 strcpy(info.key, "mode");
-                conf_set_enum_int_hex(&info, &config->ws_mode, valid_ws_modes);
+                conf_set_enum_int_hex(&info, &config->ws_regdb.phy_op_mode, valid_ws_modes);
                 break;
             case 'c':
                 strcpy(info.key, "class");
-                conf_set_enum_int(&info, &config->ws_class, valid_ws_classes);
+                conf_set_enum_int(&info, &config->ws_regdb.phy_op_class, valid_ws_classes);
                 break;
             case 'S':
                 strcpy(info.key, "size");
@@ -373,51 +364,30 @@ void parse_commandline(struct wsbrd_conf *config, int argc, char *argv[],
         return;
     if (!config->ws_name[0])
         FATAL(1, "missing \"network_name\" parameter");
-    if (config->ws_chan0_freq || config->ws_chan_spacing || config->ws_chan_count) {
-        if (config->ws_domain != REG_DOMAIN_UNDEF || config->ws_class || config->ws_chan_plan_id)
-            FATAL(1, "custom channel plan is exclusive with \"class\", \"chan_plan_id\" and \"domain\"");
-        if (!config->ws_chan0_freq)
-            FATAL(1, "custom channel plan need \"chan0_freq\"");
-        if (!config->ws_chan_spacing)
-            FATAL(1, "custom channel plan need \"chan_spacing\"");
-        if (!config->ws_chan_count)
-            FATAL(1, "custom channel plan need \"chan_count\"");
+    ws_regdb_cfg_check(&config->ws_regdb);
+    if (config->ws_regdb.chan0_freq_hz || config->ws_regdb.chan_spacing_hz || config->ws_regdb.chan_count) {
         if (config->ws_phy_op_modes[0] != 0 && config->ws_phy_op_modes[0] != (uint8_t)-1)
             FATAL(1, "\"phy_operating_modes\" cannot be used with custom channel plan");
     } else {
         if (memzcmp(config->ws_custom_allowed_channels, sizeof(config->ws_custom_allowed_channels)))
             FATAL(1, "\"custom_allowed_channels\" can only be used with custom channel plan");
-        if (config->ws_domain == REG_DOMAIN_UNDEF)
-            FATAL(1, "missing \"domain\" parameter");
-        if (!config->ws_class && !config->ws_chan_plan_id)
-            FATAL(1, "missing \"chan_plan_id\" parameter");
     }
-    if (config->ws_domain == REG_DOMAIN_JP && config->ws_regional_regulation != HIF_REG_ARIB)
+    if (config->ws_regdb.reg_domain == REG_DOMAIN_JP && config->ws_regional_regulation != HIF_REG_ARIB)
         WARN("Japanese regulation domain used without ARIB regional regulation");
-    if (config->ws_domain != REG_DOMAIN_JP && config->ws_regional_regulation == HIF_REG_ARIB)
+    if (config->ws_regdb.reg_domain != REG_DOMAIN_JP && config->ws_regional_regulation == HIF_REG_ARIB)
         FATAL(1, "ARIB is only supported with Japanese regulation domain");
-    if (config->ws_domain == REG_DOMAIN_IN && config->ws_regional_regulation != HIF_REG_WPC)
+    if (config->ws_regdb.reg_domain == REG_DOMAIN_IN && config->ws_regional_regulation != HIF_REG_WPC)
         WARN("domain = IN used without regional_regulation = wpc");
-    phy_params = ws_regdb_phy_params(config->ws_phy_mode_id, config->ws_mode);
+    phy_params = ws_regdb_phy_params(config->ws_regdb.phy_mode_id, config->ws_regdb.phy_op_mode);
     if (config->ws_regional_regulation == HIF_REG_ARIB && phy_params && phy_params->fec)
         FATAL(1, "ARIB is not supported with FSK FEC");
-    if (!config->ws_mode && !config->ws_phy_mode_id)
-        FATAL(1, "missing \"phy_mode_id\" parameter");
-    if (config->ws_mode && config->ws_phy_mode_id)
-        FATAL(1, "\"phy_mode_id\" and \"mode\" are mutually exclusive");
-    if (config->ws_class && config->ws_chan_plan_id)
-        FATAL(1, "\"chan_plan_id\" and \"class\" are mutually exclusive");
-    if (config->ws_class && config->ws_phy_mode_id)
-        WARN("mix FAN 1.1 PHY mode with FAN1.0 class");
-    if (config->ws_chan_plan_id && !config->ws_phy_mode_id)
-        WARN("mix FAN 1.0 mode with FAN1.1 channel plan");
     if (config->enable_ffn10 && config->enable_lfn)
         WARN("mixing enable_lfn and enable_ffn10 is unreliable and insecure");
-    if (!config->ws_chan_plan_id && config->enable_lfn)
+    if (!config->ws_regdb.chan_plan_id && config->enable_lfn)
         WARN("enable_lfn without chan_plan_id");
-    if (config->ws_chan_plan_id && config->enable_ffn10)
+    if (config->ws_regdb.chan_plan_id && config->enable_ffn10)
         WARN("enable_ffn10 with chan_plan_id");
-    if (config->ws_mode && config->ws_phy_op_modes[0])
+    if (config->ws_regdb.phy_op_mode && config->ws_phy_op_modes[0])
         WARN("mix \"phy_operating_modes\" and FAN1.0 mode");
     if (config->ws_size == WS_NETWORK_SIZE_AUTO && !(config->ws_join_metrics & BIT(WS_JM_PLF)))
         FATAL(1, "size = AUTO requires join_metrics = plf");
@@ -433,9 +403,9 @@ void parse_commandline(struct wsbrd_conf *config, int argc, char *argv[],
         FATAL(1, "\"ipv6_prefix\" is only available when \"tun_autoconf\" is set");
     for (int i = 0; config->ws_phy_op_modes[i]; i++)
         if (config->ws_phy_op_modes[i] != (uint8_t)-1 &&
-            !ws_regdb_is_std(config->ws_domain, config->ws_phy_op_modes[i]))
+            !ws_regdb_is_std(config->ws_regdb.reg_domain, config->ws_phy_op_modes[i]))
             WARN("PHY %d is not standard in domain %s", config->ws_phy_op_modes[i],
-                 val_to_str(config->ws_domain, valid_ws_domains, "<unknown>"));
+                 val_to_str(config->ws_regdb.reg_domain, valid_ws_domains, "<unknown>"));
     if (memzcmp(config->auth.gtk_init, sizeof(config->auth.gtk_init)) &&
          config->ws_pan_id != -1)
         WARN("setting both PAN_ID and (L)GTKs may generate inconsistencies on the network");

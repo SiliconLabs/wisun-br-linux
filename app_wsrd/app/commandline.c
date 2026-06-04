@@ -81,15 +81,7 @@ void parse_commandline(struct wsrd_conf *config, int argc, char *argv[])
         { "user",                          offsetof(struct wsrd_conf, user),                             conf_set_string,      (void *)sizeof(config->user) },
         { "group",                         offsetof(struct wsrd_conf, group),                            conf_set_string,      (void *)sizeof(config->group) },
         { "network_name",                  offsetof(struct wsrd_conf, ws_netname),                       conf_set_string,      (void *)sizeof(config->ws_netname) },
-        { "domain",                        offsetof(struct wsrd_conf, ws_domain),                        conf_set_enum,        &valid_ws_domains },
-        { "mode",                          offsetof(struct wsrd_conf, ws_mode),                          conf_set_enum_int_hex, &valid_ws_modes },
-        { "phy_mode_id",                   offsetof(struct wsrd_conf, ws_phy_mode_id),                   conf_set_enum_int,    &valid_ws_phy_mode_ids },
         { "phy_operating_modes",           offsetof(struct wsrd_conf, ws_phy_op_modes),                  conf_set_phy_op_modes, &valid_ws_phy_mode_ids },
-        { "class",                         offsetof(struct wsrd_conf, ws_class),                         conf_set_enum_int,    &valid_ws_classes },
-        { "chan_plan_id",                  offsetof(struct wsrd_conf, ws_chan_plan_id),                  conf_set_enum_int,    &valid_ws_chan_plan_ids },
-        { "chan0_freq",                    offsetof(struct wsrd_conf, ws_chan0_freq),                    conf_set_number,      NULL },
-        { "chan_spacing",                  offsetof(struct wsrd_conf, ws_chan_spacing),                  conf_set_number,      NULL },
-        { "chan_count",                    offsetof(struct wsrd_conf, ws_chan_count),                    conf_set_number,      NULL },
         { "allowed_channels",              offsetof(struct wsrd_conf, ws_allowed_channels),              conf_set_bitmask,     NULL },
         { "custom_allowed_channels",       offsetof(struct wsrd_conf, ws_custom_allowed_channels),       conf_set_bitmask,     NULL },
         { "unicast_dwell_interval",        offsetof(struct wsrd_conf, ws_uc_dwell_interval_ms),          conf_set_number,      &valid_uc_dwell_interval },
@@ -110,6 +102,7 @@ void parse_commandline(struct wsrd_conf *config, int argc, char *argv[])
     };
     const struct option_group opt_groups[] = {
         { wsrd_opts,       config },
+        { ws_regdb_opts,   &config->ws_regdb },
         { trace_opts,      &g_enabled_traces },
         { storage_opts,    &g_storage_prefix },
         { duty_cycle_opts, &config->duty_cycle },
@@ -202,47 +195,26 @@ void parse_commandline(struct wsrd_conf *config, int argc, char *argv[])
         return;
     if (!config->ws_netname[0])
         FATAL(1, "missing \"network_name\" parameter");
-    if (config->ws_chan0_freq || config->ws_chan_spacing || config->ws_chan_count) {
-        if (config->ws_domain != REG_DOMAIN_UNDEF || config->ws_class || config->ws_chan_plan_id)
-            FATAL(1, "custom channel plan is exclusive with \"class\", \"chan_plan_id\" and \"domain\"");
-        if (!config->ws_chan0_freq)
-            FATAL(1, "custom channel plan needs \"chan0_freq\"");
-        if (!config->ws_chan_spacing)
-            FATAL(1, "custom channel plan needs \"chan_spacing\"");
-        if (!config->ws_chan_count)
-            FATAL(1, "custom channel plan needs \"chan_count\"");
+    ws_regdb_cfg_check(&config->ws_regdb);
+    if (config->ws_regdb.chan0_freq_hz) {
         if (config->ws_phy_op_modes[0] != 0 && config->ws_phy_op_modes[0] != (uint8_t)-1)
             FATAL(1, "\"phy_operating_modes\" cannot be used with custom channel plan");
     } else {
         if (memzcmp(config->ws_custom_allowed_channels, sizeof(config->ws_custom_allowed_channels)))
             FATAL(1, "\"custom_allowed_channels\" can only be used with custom channel plan");
-        if (config->ws_domain == REG_DOMAIN_UNDEF)
-            FATAL(1, "missing \"domain\" parameter");
-        if (!config->ws_class && !config->ws_chan_plan_id)
-            FATAL(1, "missing \"chan_plan_id\" parameter");
     }
-    if (!config->ws_mode && !config->ws_phy_mode_id)
-        FATAL(1, "missing \"phy_mode_id\" parameter");
-    if (config->ws_mode && config->ws_phy_mode_id)
-        FATAL(1, "\"phy_mode_id\" and \"mode\" are mutually exclusive");
-    if (config->ws_class && config->ws_chan_plan_id)
-        FATAL(1, "\"chan_plan_id\" and \"class\" are mutually exclusive");
-    if (config->ws_class && config->ws_phy_mode_id)
-        WARN("mix FAN 1.1 \"phy_mode_id\" with FAN 1.0 \"class\"");
-    if (config->ws_chan_plan_id && !config->ws_phy_mode_id)
-        WARN("mix FAN 1.0 \"mode\" with FAN 1.1 \"chan_plan_id\"");
     if (!config->disc_cfg.Imin_ms)
         FATAL(1, "invalid \"disc_imin\" parameter");
     if (!config->disc_cfg.Imax_ms)
         FATAL(1, "invalid \"disc_imax\" parameter");
     if (config->disc_cfg.Imin_ms >= config->disc_cfg.Imax_ms)
         FATAL(1, "inconsistent disc_imin and disc_imax values (disc_imin >= disc_imax)");
-    if (config->ws_mode && config->ws_phy_op_modes[0])
+    if (config->ws_regdb.phy_op_mode && config->ws_phy_op_modes[0])
         WARN("mix \"phy_operating_modes\" and FAN1.0 mode");
     for (int i = 0; config->ws_phy_op_modes[i]; i++)
         if (config->ws_phy_op_modes[i] != (uint8_t)-1 &&
-            !ws_regdb_is_std(config->ws_domain, config->ws_phy_op_modes[i]))
+            !ws_regdb_is_std(config->ws_regdb.reg_domain, config->ws_phy_op_modes[i]))
             WARN("PHY %d is not standard in domain %s", config->ws_phy_op_modes[i],
-                 val_to_str(config->ws_domain, valid_ws_domains, "<unknown>"));
+                 val_to_str(config->ws_regdb.reg_domain, valid_ws_domains, "<unknown>"));
     duty_cycle_cfg_check(&config->duty_cycle);
 }

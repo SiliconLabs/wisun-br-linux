@@ -308,8 +308,8 @@ static void wsbr_configure_ws(struct wsbr_ctxt *ctxt)
     struct ws_fhss_config *fhss = &ws_info->fhss_config;
     struct chan_params *chan_params;
 
-    ws_info->phy_config.params = ws_regdb_phy_params(ctxt->config.ws_phy_mode_id,
-                                                     ctxt->config.ws_mode);
+    ws_info->phy_config.params = ws_regdb_phy_params(ctxt->config.ws_regdb.phy_mode_id,
+                                                     ctxt->config.ws_regdb.phy_op_mode);
     BUG_ON(!ws_info->phy_config.params);
 
     if (ctxt->config.ws_join_metrics & BIT(WS_JM_PLF)) {
@@ -317,19 +317,19 @@ static void wsbr_configure_ws(struct wsbr_ctxt *ctxt)
         ws_info->pan_information.jm.metrics[0].hdr |= FIELD_PREP(WS_MASK_JM_LEN, 1);
     }
 
-    fhss->chan_params = rail_get_chan_params(&ctxt->rcp, ctxt->config.ws_domain,
-                                             ctxt->config.ws_chan_plan_id,
-                                             ctxt->config.ws_class,
+    fhss->chan_params = rail_get_chan_params(&ctxt->rcp, ctxt->config.ws_regdb.reg_domain,
+                                             ctxt->config.ws_regdb.chan_plan_id,
+                                             ctxt->config.ws_regdb.phy_op_class,
                                              ws_info->phy_config.params);
     if (!fhss->chan_params) {
         chan_params = zalloc(sizeof(*fhss->chan_params));
-        chan_params->reg_domain   = ctxt->config.ws_domain;
-        chan_params->chan0_freq   = ctxt->config.ws_chan0_freq;
-        chan_params->chan_spacing = ctxt->config.ws_chan_spacing;
-        chan_params->chan_count   = ctxt->config.ws_chan_count;
+        chan_params->reg_domain   = ctxt->config.ws_regdb.reg_domain;
+        chan_params->chan0_freq   = ctxt->config.ws_regdb.chan0_freq_hz;
+        chan_params->chan_spacing = ctxt->config.ws_regdb.chan_spacing_hz;
+        chan_params->chan_count   = ctxt->config.ws_regdb.chan_count;
         fhss->chan_params = chan_params;
         fhss->chan_plan = 1;
-    } else if (ctxt->config.ws_chan_plan_id) {
+    } else if (ctxt->config.ws_regdb.chan_plan_id) {
         fhss->chan_plan = 2;
     } else {
         fhss->chan_plan = 0;

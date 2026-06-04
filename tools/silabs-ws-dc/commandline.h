@@ -30,14 +30,7 @@ struct dc_cfg {
     char user[LOGIN_NAME_MAX];
     char group[LOGIN_NAME_MAX];
 
-    int  ws_domain;
-    int  ws_phy_mode_id;
-    int  ws_chan_plan_id;
-    int  ws_mode;
-    int  ws_class;
-    int  ws_chan0_freq;
-    int  ws_chan_spacing;
-    int  ws_chan_count;
+    struct ws_regdb_cfg ws_regdb;
     int  ws_uc_dwell_interval_ms;
     uint8_t ws_allowed_channels[WS_CHAN_MASK_LEN];
     uint8_t ws_custom_allowed_channels[WS_CHAN_MASK_LEN];

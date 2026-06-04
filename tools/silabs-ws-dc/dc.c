@@ -168,7 +168,7 @@ static void dc_auth_on_supp_gtk_installed(struct auth_ctx *auth_ctx, const struc
 struct dc g_dc = {
     // Arbitrary default params
     .cfg.tun_autoconf = true,
-    .cfg.ws_domain = REG_DOMAIN_UNDEF,
+    .cfg.ws_regdb.reg_domain = REG_DOMAIN_UNDEF,
     .cfg.ws_uc_dwell_interval_ms = 255,
     .cfg.disc_period_s = 10,
     .cfg.disc_count_max = 6,
@@ -222,25 +222,25 @@ static void dc_init_radio(struct dc *dc)
     uint8_t chan_mask[WS_CHAN_MASK_LEN];
     struct chan_params *chan_params;
 
-    dc->ws.phy.params = ws_regdb_phy_params(dc->cfg.ws_phy_mode_id,
-                                              dc->cfg.ws_mode);
+    dc->ws.phy.params = ws_regdb_phy_params(dc->cfg.ws_regdb.phy_mode_id,
+                                            dc->cfg.ws_regdb.phy_op_mode);
     BUG_ON(!dc->ws.phy.params);
     dc->ws.phy.tx_power_dbm = dc->cfg.rcp.tx_power_dbm;
     dc->ws.phy.tx_attempts = dc->cfg.rcp.csma.frame_retries + 1;
-    dc->ws.fhss.chan_params = rail_get_chan_params(&dc->ws.rcp, dc->cfg.ws_domain,
-                                                   dc->cfg.ws_chan_plan_id,
-                                                   dc->cfg.ws_class,
+    dc->ws.fhss.chan_params = rail_get_chan_params(&dc->ws.rcp, dc->cfg.ws_regdb.reg_domain,
+                                                   dc->cfg.ws_regdb.chan_plan_id,
+                                                   dc->cfg.ws_regdb.phy_op_class,
                                                    dc->ws.phy.params);
     if (!dc->ws.fhss.chan_params) {
         chan_params = zalloc(sizeof(*chan_params));
-        chan_params->reg_domain   = dc->cfg.ws_domain;
-        chan_params->chan0_freq   = dc->cfg.ws_chan0_freq;
-        chan_params->chan_spacing = dc->cfg.ws_chan_spacing;
-        chan_params->chan_count   = dc->cfg.ws_chan_count;
+        chan_params->reg_domain   = dc->cfg.ws_regdb.reg_domain;
+        chan_params->chan0_freq   = dc->cfg.ws_regdb.chan0_freq_hz;
+        chan_params->chan_spacing = dc->cfg.ws_regdb.chan_spacing_hz;
+        chan_params->chan_count   = dc->cfg.ws_regdb.chan_count;
         dc->ws.fhss.chan_params = chan_params;
         dc->ws.fhss.chan_plan = 1;
     } else {
-        dc->ws.fhss.chan_plan = dc->cfg.ws_chan_plan_id ? 2 : 0;
+        dc->ws.fhss.chan_plan = dc->cfg.ws_regdb.chan_plan_id ? 2 : 0;
     }
     dc->ws.fhss.uc_dwell_interval = dc->cfg.ws_uc_dwell_interval_ms;
     ws_chan_mask_calc_reg(dc->ws.fhss.uc_chan_mask, dc->ws.fhss.chan_params);

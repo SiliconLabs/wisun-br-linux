@@ -40,7 +40,7 @@ const int valid_ws_classes[] = {
     INT_MIN
 };
 
-const int valid_ws_chan_plan_ids[] = {
+static const int valid_ws_chan_plan_ids[] = {
     0x01, 0x02, 0x03, 0x04, 0x05,                         // NA / BZ / MX
     0x15, 0x16, 0x17, 0x18,                               // JP
     0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x27, 0x28,       // EU / IN
@@ -82,6 +82,47 @@ const struct name_value valid_fsk_modulation_indexes[] = {
     { "1.0", MODULATION_INDEX_1_0 },
     { NULL },
 };
+
+const struct option_struct ws_regdb_opts[] = {
+    { "domain",       offsetof(struct ws_regdb_cfg, reg_domain),      conf_set_enum,         &valid_ws_domains },
+    { "mode",         offsetof(struct ws_regdb_cfg, phy_op_mode),     conf_set_enum_int_hex, &valid_ws_modes },
+    { "class",        offsetof(struct ws_regdb_cfg, phy_op_class),    conf_set_enum_int,     &valid_ws_classes },
+    { "phy_mode_id",  offsetof(struct ws_regdb_cfg, phy_mode_id),     conf_set_enum_int,     &valid_ws_phy_mode_ids },
+    { "chan_plan_id", offsetof(struct ws_regdb_cfg, chan_plan_id),    conf_set_enum_int,     &valid_ws_chan_plan_ids },
+    { "chan0_freq",   offsetof(struct ws_regdb_cfg, chan0_freq_hz),   conf_set_number,       NULL },
+    { "chan_spacing", offsetof(struct ws_regdb_cfg, chan_spacing_hz), conf_set_number,       NULL },
+    { "chan_count",   offsetof(struct ws_regdb_cfg, chan_count),      conf_set_number,       NULL },
+    { }
+};
+
+void ws_regdb_cfg_check(const struct ws_regdb_cfg *cfg)
+{
+    if (cfg->chan0_freq_hz || cfg->chan_spacing_hz || cfg->chan_count) {
+        if (cfg->reg_domain != REG_DOMAIN_UNDEF || cfg->phy_op_class || cfg->chan_plan_id)
+            FATAL(1, "custom channel plan is exclusive with \"class\", \"chan_plan_id\" and \"domain\"");
+        if (!cfg->chan0_freq_hz)
+            FATAL(1, "custom channel plan need \"chan0_freq\"");
+        if (!cfg->chan_spacing_hz)
+            FATAL(1, "custom channel plan need \"chan_spacing\"");
+        if (!cfg->chan_count)
+            FATAL(1, "custom channel plan need \"chan_count\"");
+    } else {
+        if (cfg->reg_domain == REG_DOMAIN_UNDEF)
+            FATAL(1, "missing \"domain\" parameter");
+        if (!cfg->phy_op_class && !cfg->chan_plan_id)
+            FATAL(1, "missing \"chan_plan_id\" parameter");
+    }
+    if (!cfg->phy_op_mode && !cfg->phy_mode_id)
+        FATAL(1, "missing \"phy_mode_id\" parameter");
+    if (cfg->phy_op_mode && cfg->phy_mode_id)
+        FATAL(1, "\"phy_mode_id\" and \"mode\" are mutually exclusive");
+    if (cfg->phy_op_class && cfg->chan_plan_id)
+        FATAL(1, "\"chan_plan_id\" and \"class\" are mutually exclusive");
+    if (cfg->phy_op_class && cfg->phy_mode_id)
+        WARN("mix FAN 1.1 PHY mode with FAN1.0 class");
+    if (cfg->chan_plan_id && !cfg->phy_mode_id)
+        WARN("mix FAN 1.0 mode with FAN1.1 channel plan");
+}
 
 const struct phy_params phy_params_table[] = {
     /*                                                                                     ,- oqpsk_chip_rate

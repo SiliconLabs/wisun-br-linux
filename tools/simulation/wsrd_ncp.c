@@ -73,14 +73,14 @@ static void ncp_join(const void *_req, const void *req_data, void *_cnf, void *c
         return;
     }
 
-    cfg->ws_domain = REG_DOMAIN_UNDEF;
-    cfg->ws_mode = 0;
-    cfg->ws_class = 0;
-    cfg->ws_phy_mode_id = 0;
-    cfg->ws_chan_plan_id = 0;
-    cfg->ws_chan0_freq = 0;
-    cfg->ws_chan_count = 0;
-    cfg->ws_chan_spacing = 0;
+    cfg->ws_regdb.reg_domain = REG_DOMAIN_UNDEF;
+    cfg->ws_regdb.phy_op_mode = 0;
+    cfg->ws_regdb.phy_op_class = 0;
+    cfg->ws_regdb.phy_mode_id = 0;
+    cfg->ws_regdb.chan_plan_id = 0;
+    cfg->ws_regdb.chan0_freq_hz = 0;
+    cfg->ws_regdb.chan_count = 0;
+    cfg->ws_regdb.chan_spacing_hz = 0;
 
     if (le32toh(req->body.phy_config.type) >= ARRAY_SIZE(phy_config_sizes) ||
         !phy_config_sizes[le32toh(req->body.phy_config.type)]) {
@@ -95,9 +95,9 @@ static void ncp_join(const void *_req, const void *req_data, void *_cnf, void *c
 
     switch (req->body.phy_config.type) {
     case SL_WISUN_PHY_CONFIG_FAN10:
-        cfg->ws_domain = req->body.phy_config.config.fan10.reg_domain;
-        cfg->ws_mode   = req->body.phy_config.config.fan10.op_mode;
-        cfg->ws_class  = req->body.phy_config.config.fan10.op_class;
+        cfg->ws_regdb.reg_domain   = req->body.phy_config.config.fan10.reg_domain;
+        cfg->ws_regdb.phy_op_mode  = req->body.phy_config.config.fan10.op_mode;
+        cfg->ws_regdb.phy_op_class = req->body.phy_config.config.fan10.op_class;
         if (req->body.phy_config.config.fan10.fec) {
             WARN("unsupported phy config fan10 fec");
             cnf->body.status = htole32(SL_STATUS_NOT_SUPPORTED);
@@ -105,21 +105,21 @@ static void ncp_join(const void *_req, const void *req_data, void *_cnf, void *c
         }
         break;
     case SL_WISUN_PHY_CONFIG_FAN11:
-        cfg->ws_domain       = req->body.phy_config.config.fan11.reg_domain;
-        cfg->ws_phy_mode_id  = req->body.phy_config.config.fan11.phy_mode_id;
-        cfg->ws_chan_plan_id = req->body.phy_config.config.fan11.chan_plan_id;
+        cfg->ws_regdb.reg_domain   = req->body.phy_config.config.fan11.reg_domain;
+        cfg->ws_regdb.phy_mode_id  = req->body.phy_config.config.fan11.phy_mode_id;
+        cfg->ws_regdb.chan_plan_id = req->body.phy_config.config.fan11.chan_plan_id;
         break;
     case SL_WISUN_PHY_CONFIG_EXPLICIT:
-        cfg->ws_chan0_freq   = le32toh(req->body.phy_config.config.explicit_plan.ch0_frequency_khz) * 1000;
-        cfg->ws_chan_count   = le16toh(req->body.phy_config.config.explicit_plan.number_of_channels);
+        cfg->ws_regdb.chan0_freq_hz = le32toh(req->body.phy_config.config.explicit_plan.ch0_frequency_khz) * 1000;
+        cfg->ws_regdb.chan_count    = le16toh(req->body.phy_config.config.explicit_plan.number_of_channels);
         if (req->body.phy_config.config.explicit_plan.channel_spacing >= ARRAY_SIZE(chan_spacings)) {
             WARN("unsupported phy config explicit spacing=%u",
                  req->body.phy_config.config.explicit_plan.channel_spacing);
             cnf->body.status = htole32(SL_STATUS_NOT_SUPPORTED);
             return;
         }
-        cfg->ws_chan_spacing = chan_spacings[req->body.phy_config.config.explicit_plan.channel_spacing];
-        cfg->ws_phy_mode_id  = req->body.phy_config.config.fan11.phy_mode_id;
+        cfg->ws_regdb.chan_spacing_hz = chan_spacings[req->body.phy_config.config.explicit_plan.channel_spacing];
+        cfg->ws_regdb.phy_mode_id     = req->body.phy_config.config.fan11.phy_mode_id;
         break;
     }
 
