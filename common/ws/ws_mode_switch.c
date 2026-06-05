@@ -1,0 +1,88 @@
+/*
+ * SPDX-License-Identifier: LicenseRef-MSLA
+ * Copyright (c) 2026 Silicon Laboratories Inc. (www.silabs.com)
+ *
+ * The licensor of this software is Silicon Laboratories Inc. Your use of this
+ * software is governed by the terms of the Silicon Labs Master Software License
+ * Agreement (MSLA) available at [1].  This software is distributed to you in
+ * Object Code format and/or Source Code format and is governed by the sections
+ * of the MSLA applicable to Object Code, Source Code and Modified Open Source
+ * Code. By using this software, you agree to the terms of the MSLA.
+ *
+ * [1]: https://www.silabs.com/about-us/legal/master-software-license-agreement
+ */
+#include <errno.h>
+
+#include "common/ws/ws_neigh.h"
+#include "common/ws/ws_types.h"
+
+#include "ws_mode_switch.h"
+
+int ws_mode_switch_set(struct ws_phy_config *phy,
+                       struct ws_neigh *neigh,
+                       enum ws_mode_switch_mode mode,
+                       uint8_t phy_mode_id)
+{
+    int i;
+
+    switch (mode) {
+    case WS_MODE_SWITCH_DEFAULT:
+        if (!neigh || phy_mode_id)
+            return -EINVAL;
+        break;
+    case WS_MODE_SWITCH_DISABLED:
+        break;
+    case WS_MODE_SWITCH_PHY:
+    case WS_MODE_SWITCH_MAC:
+        for (i = 0; phy->phy_op_modes[i]; i++)
+            if (phy_mode_id == phy->phy_op_modes[i])
+                break;
+        if (!phy->phy_op_modes[i])
+            return -ENOTSUP;
+        break;
+    default:
+        return -EINVAL;
+    }
+
+    if (!neigh) {
+        phy->phy_mode_id_ms_tx = phy_mode_id;
+        phy->ms_mode = mode;
+    } else {
+        if (mode == WS_MODE_SWITCH_PHY || mode == WS_MODE_SWITCH_MAC) {
+            for (i = 0; i < neigh->pom_ie.phy_op_mode_number; i++)
+                if (phy_mode_id == neigh->pom_ie.phy_op_mode_id[i])
+                    break;
+            if (i == neigh->pom_ie.phy_op_mode_number)
+                return -ENOTSUP;
+        }
+
+        neigh->ms_phy_mode_id = phy_mode_id;
+        neigh->ms_mode = mode;
+        neigh->ms_tx_count = 0;
+        neigh->ms_retries_count = 0;
+    }
+
+    return 0;
+}
+
+uint8_t ws_mode_switch_get(const struct ws_phy_config *phy,
+                           const struct ws_neigh *neigh)
+{
+    uint8_t phy_mode_id;
+
+    if (neigh->ms_mode == WS_MODE_SWITCH_DISABLED)
+        return 0;
+
+    if (neigh->ms_mode == WS_MODE_SWITCH_DEFAULT) {
+        if (phy->ms_mode == WS_MODE_SWITCH_DISABLED)
+            return 0;
+        phy_mode_id = phy->phy_mode_id_ms_tx;
+    } else {
+        phy_mode_id = neigh->ms_phy_mode_id;
+    }
+
+    for (int i = 0; i < neigh->pom_ie.phy_op_mode_number; i++)
+        if (neigh->pom_ie.phy_op_mode_id[i] == phy_mode_id)
+            return phy_mode_id;
+    return 0;
+}

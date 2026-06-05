@@ -17,6 +17,7 @@
 #include "app_wsbrd/app/wsbrd.h"
 #include "app_wsbrd/app/commandline_values.h"
 #include "app_wsbrd/ws/ws_llc.h"
+#include "common/ws/ws_mode_switch.h"
 #include "common/dbus.h"
 #include "common/duty_cycle.h"
 #include "common/log.h"
@@ -28,12 +29,13 @@
 
 int dbus_set_mode_switch(sd_bus_message *m, void *userdata, sd_bus_error *ret_error)
 {
-    uint8_t wisun_broadcast_mac_addr[8] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
     struct wsbr_ctxt *ctxt = userdata;
-    int ret;
-    uint8_t *eui64;
+    struct ws_phy_config *phy;
+    const struct eui64 *eui64;
+    struct ws_neigh *neigh;
     size_t eui64_len;
     int phy_mode_id;
+    int ret;
 
     if (version_older_than(ctxt->rcp.version_api, 2, 0, 1))
         return sd_bus_error_set_errno(ret_error, ENOTSUP);
@@ -41,19 +43,27 @@ int dbus_set_mode_switch(sd_bus_message *m, void *userdata, sd_bus_error *ret_er
     sd_bus_message_read_array(m, 'y', (const void **)&eui64, &eui64_len);
     sd_bus_message_read_basic(m, 'i', &phy_mode_id);
 
-    if (eui64_len == 0)
-        eui64 = NULL;
-    else if (eui64_len != 8)
+    if (eui64_len == 0 || (eui64_len == 8 && eui64_is_bc(eui64))) {
+        neigh = NULL;
+    } else if (eui64_len == 8) {
+        neigh = ws_neigh_get(&ctxt->net_if.ws_info.neighbor_storage, eui64);
+        if (!neigh)
+            return sd_bus_error_set_errno(ret_error, ENODEV);
+    } else {
         return sd_bus_error_set_errno(ret_error, EINVAL);
-    else if (!memcmp(eui64, wisun_broadcast_mac_addr, 8))
-        eui64 = NULL;
+    }
 
+    if (phy_mode_id > 0 &&
+        version_older_than(ctxt->net_if.ws_info.rcp->version_api, 2, 0, 1))
+        return sd_bus_error_set_errno(ret_error, ENOTSUP);
+
+    phy = &ctxt->net_if.ws_info.phy_config;
     if (phy_mode_id > 0)
-        ret = ws_llc_set_mode_switch(&ctxt->net_if, WS_MODE_SWITCH_PHY, phy_mode_id, eui64); // mode switch enabled
+        ret = ws_mode_switch_set(phy, neigh, WS_MODE_SWITCH_PHY, phy_mode_id);
     else if (phy_mode_id == -1)
-        ret = ws_llc_set_mode_switch(&ctxt->net_if, WS_MODE_SWITCH_DISABLED, 0, eui64); // mode switch disabled
+        ret = ws_mode_switch_set(phy, neigh, WS_MODE_SWITCH_DISABLED, 0);
     else if (phy_mode_id == 0)
-        ret = ws_llc_set_mode_switch(&ctxt->net_if, WS_MODE_SWITCH_DEFAULT, 0, eui64); // mode switch back to default
+        ret = ws_mode_switch_set(phy, neigh, WS_MODE_SWITCH_DEFAULT, 0);
     else
         ret = -EINVAL;
 
@@ -65,29 +75,36 @@ int dbus_set_mode_switch(sd_bus_message *m, void *userdata, sd_bus_error *ret_er
 int dbus_set_link_mode_switch(sd_bus_message *m, void *userdata, sd_bus_error *ret_error)
 {
     struct wsbr_ctxt *ctxt = userdata;
+    const struct eui64 *eui64;
+    struct ws_neigh *neigh;
     uint32_t phy_mode_id;
     size_t eui64_len;
     uint8_t ms_mode;
-    uint8_t *eui64;
     int ret;
 
     sd_bus_message_read_array(m, 'y', (const void **)&eui64, &eui64_len);
     sd_bus_message_read_basic(m, 'u', &phy_mode_id);
     sd_bus_message_read_basic(m, 'y', &ms_mode);
 
-    if (eui64_len == 0)
-        eui64 = NULL;
-    else if (eui64_len != 8)
+    if (eui64_len == 0) {
+        neigh = NULL;
+    } else if (eui64_len == 8) {
+        neigh = ws_neigh_get(&ctxt->net_if.ws_info.neighbor_storage, eui64);
+        if (!neigh)
+            return sd_bus_error_set_errno(ret_error, ENODEV);
+    } else {
         return sd_bus_error_set_errno(ret_error, EINVAL);
+    }
 
-    if (ms_mode >= WS_MODE_SWITCH_CNT)
-        return sd_bus_error_set_errno(ret_error, EINVAL);
-    if ((ms_mode == WS_MODE_SWITCH_PHY || ms_mode == WS_MODE_SWITCH_MAC) && !phy_mode_id)
-        return sd_bus_error_set_errno(ret_error, EINVAL);
-    if (ms_mode == WS_MODE_SWITCH_DEFAULT && phy_mode_id)
-        return sd_bus_error_set_errno(ret_error, EINVAL);
+    if (ms_mode == WS_MODE_SWITCH_PHY &&
+        version_older_than(ctxt->net_if.ws_info.rcp->version_api, 2, 0, 1))
+        return sd_bus_error_set_errno(ret_error, ENOTSUP);
+    if (ms_mode == WS_MODE_SWITCH_MAC &&
+        version_older_than(ctxt->net_if.ws_info.rcp->version_api, 2, 1, 0))
+        return sd_bus_error_set_errno(ret_error, ENOTSUP);
 
-    ret = ws_llc_set_mode_switch(&ctxt->net_if, ms_mode, phy_mode_id, eui64);
+    ret = ws_mode_switch_set(&ctxt->net_if.ws_info.phy_config, neigh,
+                             ms_mode, phy_mode_id);
     if (ret < 0)
         return sd_bus_error_set_errno(ret_error, -ret);
     return sd_bus_reply_method_return(m, NULL);

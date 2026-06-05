@@ -18,6 +18,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include "common/ws/ws_mode_switch.h"
 #include "common/ws/ws_regdb.h"
 #include "common/log.h"
 #include "common/bus.h"

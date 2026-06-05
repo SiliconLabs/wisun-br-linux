@@ -22,6 +22,7 @@
 #include <inttypes.h>
 #include <errno.h>
 #include <math.h>
+#include "common/ws/ws_mode_switch.h"
 #include "common/ws/ws_ie.h"
 #include "common/ws/ws_regdb.h"
 #include "common/ws/ws_ewma.h"
@@ -1109,36 +1110,6 @@ static void ws_llc_lowpan_mpx_header_write(llc_message_t *message, uint16_t user
     message->ie_iov_payload[0].iov_len = message->ie_buf_payload.len;
 }
 
-static uint8_t ws_llc_find_phy_mode_id(const uint8_t phy_mode_id_list[],
-                                       uint8_t phy_mode_id_count,
-                                       uint8_t phy_mode_id)
-{
-    for (int i = 0; i < phy_mode_id_count; i++)
-        if (phy_mode_id_list[i] == phy_mode_id)
-            return phy_mode_id;
-    return 0;
-}
-
-uint8_t ws_llc_mdr_phy_mode_get(const struct ws_phy_config *phy_config,
-                                const struct ws_neigh *ws_neigh)
-{
-    uint8_t ms_phy_mode_id = 0;
-
-    switch (ws_neigh->ms_mode) {
-    case WS_MODE_SWITCH_PHY:
-    case WS_MODE_SWITCH_MAC:
-        ms_phy_mode_id = ws_neigh->ms_phy_mode_id;
-        break;
-    case WS_MODE_SWITCH_DEFAULT:
-        if (phy_config->ms_mode == WS_MODE_SWITCH_PHY || phy_config->ms_mode == WS_MODE_SWITCH_MAC)
-            ms_phy_mode_id = phy_config->phy_mode_id_ms_tx;
-        break;
-    }
-    return ws_llc_find_phy_mode_id(ws_neigh->pom_ie.phy_op_mode_id,
-                                   ws_neigh->pom_ie.phy_op_mode_number,
-                                   ms_phy_mode_id);
-}
-
 static void ws_llc_fill_rates(const struct ws_info *ws_info,
                               const struct ws_neigh *ws_neigh,
                               struct rcp_rate_info rate_list[4])
@@ -1149,7 +1120,7 @@ static void ws_llc_fill_rates(const struct ws_info *ws_info,
 
     memset(rate_list, 0, 4 * sizeof(struct rcp_rate_info));
 
-    phy_mode_id = ws_llc_mdr_phy_mode_get(&ws_info->phy_config, ws_neigh);
+    phy_mode_id = ws_mode_switch_get(&ws_info->phy_config, ws_neigh);
     if (!phy_mode_id)
         phy_mode_id = ws_info->phy_config.params->phy_mode_id;
 
@@ -1701,55 +1672,6 @@ int ws_llc_mngt_lfn_request(const struct ws_llc_mngt_req *req,
 
     ws_trace_llc_mac_req(&data_req, msg);
     wsbr_data_req_ext(base->net_if, &data_req, &msg->ie_ext);
-    return 0;
-}
-
-int8_t ws_llc_set_mode_switch(struct net_if *interface, uint8_t mode, uint8_t phy_mode_id,
-                              uint8_t *neighbor_mac_address)
-{
-    struct ws_neigh *ws_neigh;
-    uint8_t peer_phy_mode_id = 0;
-    uint8_t i;
-
-    // Can't set default to default
-    if (mode == WS_MODE_SWITCH_DEFAULT && !neighbor_mac_address)
-        return -EINVAL;
-    if (phy_mode_id > 0 && version_older_than(interface->ws_info.rcp->version_api, 2, 0, 1))
-        return -ENOTSUP;
-    if (phy_mode_id > 0 && mode == WS_MODE_SWITCH_MAC && version_older_than(interface->ws_info.rcp->version_api, 2, 1, 0))
-        return -ENOTSUP;
-
-    if (mode == WS_MODE_SWITCH_PHY || mode == WS_MODE_SWITCH_MAC) {
-        for (i = 0; interface->ws_info.phy_config.phy_op_modes[i]; i++)
-            if (phy_mode_id == interface->ws_info.phy_config.phy_op_modes[i])
-                break;
-        if (!interface->ws_info.phy_config.phy_op_modes[i])
-            return -EINVAL;
-    }
-
-    if (!neighbor_mac_address) {
-        interface->ws_info.phy_config.phy_mode_id_ms_tx = phy_mode_id;
-        interface->ws_info.phy_config.ms_mode = mode;
-    } else {
-        ws_neigh = ws_neigh_get(&interface->ws_info.neighbor_storage,
-                                &EUI64_FROM_BUF(neighbor_mac_address));
-        if (!ws_neigh)
-            return -EINVAL;
-
-        if (mode == WS_MODE_SWITCH_PHY || mode == WS_MODE_SWITCH_MAC) {
-            peer_phy_mode_id = ws_llc_find_phy_mode_id(ws_neigh->pom_ie.phy_op_mode_id,
-                                                       ws_neigh->pom_ie.phy_op_mode_number,
-                                                       phy_mode_id);
-            if (peer_phy_mode_id != phy_mode_id)
-                return -EINVAL;
-        }
-
-        ws_neigh->ms_phy_mode_id = peer_phy_mode_id;
-        ws_neigh->ms_mode = mode;
-        ws_neigh->ms_tx_count = 0;
-        ws_neigh->ms_retries_count = 0;
-    }
-
     return 0;
 }
 

@@ -184,6 +184,7 @@ add_library(libwsbrd STATIC
     common/ws/etsi_apc.c
     common/ws/ws_ie.c
     common/ws/ws_ie_list.c
+    common/ws/ws_mode_switch.c
     common/ws/ws_neigh.c
     common/ws/ws_etx.c
     common/ws/ws_regdb.c
