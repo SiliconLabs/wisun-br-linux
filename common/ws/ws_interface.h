@@ -66,18 +66,6 @@ struct wp_ie_list {
     bool jm;
 };
 
-struct ws_send_req {
-    struct wh_ie_list wh_ies;
-    struct wp_ie_list wp_ies;
-    uint8_t frame_type;
-    uint8_t fhss_type;
-    uint8_t gak_index;
-    uint16_t multiplex_id;
-    const struct eui64 *dst;
-    const void *pkt;
-    size_t pkt_len;
-};
-
 // Frame sent to the RCP and waiting for a confirmation.
 struct ws_frame_ctx {
     uint8_t handle;
@@ -90,6 +78,18 @@ struct ws_frame_ctx {
 
 // Define struct ws_frame_list
 SLIST_HEAD(ws_frame_ctx_list, ws_frame_ctx);
+
+struct ws_req {
+    struct wh_ie_list wh_ies;
+    struct wp_ie_list wp_ies;
+    uint8_t frame_type;
+    uint8_t fhss_type;
+    uint8_t gak_index;
+    uint16_t multiplex_id;
+    const struct eui64 *dst;
+    const void *pkt;
+    size_t pkt_len;
+};
 
 struct ws_ind {
     const struct rcp_rx_ind *hif;
@@ -158,7 +158,7 @@ void ws_if_send_pas(struct ws_ctx *ws);
 void ws_if_send_pa(struct ws_ctx *ws, uint16_t pan_size, uint16_t routing_cost);
 void ws_if_send_pcs(struct ws_ctx *ws, uint16_t pan_id);
 void ws_if_send_pc(struct ws_ctx *ws);
-void ws_if_send(struct ws_ctx *ws, struct ws_send_req *req);
+void ws_if_send(struct ws_ctx *ws, struct ws_req *req);
 
 const char *tr_ws_frame(uint8_t type);
 

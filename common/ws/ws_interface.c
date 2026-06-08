@@ -720,7 +720,7 @@ void ws_if_send_pc(struct ws_ctx *ws)
     iobuf_free(&iobuf);
 }
 
-void ws_if_send(struct ws_ctx *ws, struct ws_send_req *req)
+void ws_if_send(struct ws_ctx *ws, struct ws_req *req)
 {
     struct ws_neigh *neigh = ws_neigh_get(&ws->neigh_table, req->dst);
     struct ieee802154_hdr hdr = {
