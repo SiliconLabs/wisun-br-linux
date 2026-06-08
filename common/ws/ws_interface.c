@@ -740,7 +740,7 @@ int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
     struct iobuf_write iobuf = { };
     struct ws_neigh *neigh;
     bool has_rates = false;
-    int offset;
+    int offset, tr_group;
 
     if (req->sec_level && !ws->gak_index) {
         TRACE(TR_TX_ABORT, "tx-abort %-9s: security not ready", tr_ws_frame(req->frame_type));
@@ -793,7 +793,13 @@ int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
 
     ieee802154_reserve_mic(&iobuf, &hdr);
 
-    TRACE(TR_15_4_DATA, "tx-15.4 %-9s dst:%s", tr_ws_frame(req->frame_type), tr_eui64(hdr.dst.u8));
+    if (req->frame_type == WS_FT_DATA || req->frame_type == WS_FT_EAPOL)
+        tr_group = TR_15_4_DATA;
+    else
+        tr_group = TR_15_4_MNGT;
+    TRACE(tr_group, "tx-15.4 %-9s dst=%s panid=0x%04x",
+          tr_ws_frame(req->frame_type), tr_eui64(req->dst.u8), req->pan_id);
+
     rcp_req_data_tx(&ws->rcp,
                     iobuf.data, iobuf.len,
                     frame_ctx->handle,
