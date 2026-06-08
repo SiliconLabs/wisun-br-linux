@@ -81,11 +81,11 @@ SLIST_HEAD(ws_frame_ctx_list, ws_frame_ctx);
 
 struct ws_req {
     struct eui64 dst;
+    uint8_t sec_level;
     struct wh_ie_list wh_ies;
     struct wp_ie_list wp_ies;
     uint8_t frame_type;
     uint8_t fhss_type;
-    uint8_t gak_index;
     uint16_t multiplex_id;
     const void *pkt;
     size_t pkt_len;

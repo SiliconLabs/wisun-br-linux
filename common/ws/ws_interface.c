@@ -728,8 +728,8 @@ void ws_if_send(struct ws_ctx *ws, struct ws_req *req)
         .seqno        = req->pkt || req->fhss_type == HIF_FHSS_TYPE_FFN_BC ? ws->seqno++ : -1,
         .pan_id       = req->fhss_type != HIF_FHSS_TYPE_FFN_UC ? ws->pan_id : UINT16_MAX,
         .ack_req      = req->fhss_type == HIF_FHSS_TYPE_FFN_UC,
-        .sec_level    = IEEE802154_SEC_LEVEL_ENC_MIC64,
-        .key_index    = req->gak_index,
+        .sec_level    = req->sec_level,
+        .key_index    = req->sec_level ? ws->gak_index : 0,
         .src          = ws->rcp.eui64,
         .dst          = req->dst,
     };
