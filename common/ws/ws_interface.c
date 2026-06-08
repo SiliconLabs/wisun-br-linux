@@ -722,7 +722,7 @@ void ws_if_send_pc(struct ws_ctx *ws)
 
 void ws_if_send(struct ws_ctx *ws, struct ws_req *req)
 {
-    struct ws_neigh *neigh = ws_neigh_get(&ws->neigh_table, req->dst);
+    struct ws_neigh *neigh = ws_neigh_get(&ws->neigh_table, &req->dst);
     struct ieee802154_hdr hdr = {
         .frame_type   = IEEE802154_FRAME_TYPE_DATA,
         .seqno        = req->pkt || req->fhss_type == HIF_FHSS_TYPE_FFN_BC ? ws->seqno++ : -1,
@@ -731,7 +731,7 @@ void ws_if_send(struct ws_ctx *ws, struct ws_req *req)
         .sec_level    = IEEE802154_SEC_LEVEL_ENC_MIC64,
         .key_index    = req->gak_index,
         .src          = ws->rcp.eui64,
-        .dst          = *req->dst,
+        .dst          = req->dst,
     };
     struct mpx_ie ie_mpx = {
         .transfer_type = MPX_FT_FULL_FRAME,

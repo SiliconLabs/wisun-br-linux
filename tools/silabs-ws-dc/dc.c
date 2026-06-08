@@ -85,10 +85,10 @@ static void dc_on_disc_timer_timeout(struct timer_group *group, struct timer_ent
     if (memzcmp(dc->cfg.target_id, sizeof(dc->cfg.target_id))) {
         req.frame_type = SL_FT_DCIS;
         req.wh_ies.sl_dc_id = (const uint8_t *)dc->cfg.target_id;
-        req.dst = &EUI64_BC;
+        req.dst = EUI64_BC;
     } else {
         req.frame_type = SL_FT_DCS;
-        req.dst = &dc->cfg.target_eui64;
+        req.dst = dc->cfg.target_eui64;
     }
 
     ws_if_send(&dc->ws, &req);
