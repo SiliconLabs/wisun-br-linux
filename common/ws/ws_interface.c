@@ -720,9 +720,8 @@ void ws_if_send_pc(struct ws_ctx *ws)
     iobuf_free(&iobuf);
 }
 
-void ws_if_send(struct ws_ctx *ws, struct ws_req *req)
+int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
 {
-    struct ws_neigh *neigh = ws_neigh_get(&ws->neigh_table, &req->dst);
     struct ieee802154_hdr hdr = {
         .frame_type   = IEEE802154_FRAME_TYPE_DATA,
         .seqno        = req->pkt ? ws->seqno++ : -1,
@@ -739,12 +738,42 @@ void ws_if_send(struct ws_ctx *ws, struct ws_req *req)
     };
     struct ws_frame_ctx *frame_ctx;
     struct iobuf_write iobuf = { };
+    struct ws_neigh *neigh;
     bool has_rates = false;
     int offset;
 
+    if (req->sec_level && !ws->gak_index) {
+        TRACE(TR_TX_ABORT, "tx-abort %-9s: security not ready", tr_ws_frame(req->frame_type));
+        return -ENOKEY;
+    }
+
+    switch (req->fhss_type) {
+    case HIF_FHSS_TYPE_FFN_UC:
+    case HIF_FHSS_TYPE_LFN_UC:
+    case HIF_FHSS_TYPE_LFN_PA:
+        neigh = ws_neigh_get(&ws->neigh_table, &req->dst);
+        if (!neigh) {
+            TRACE(TR_TX_ABORT, "tx-abort %-9s: unknown neighbor %s",
+                  tr_ws_frame(req->frame_type), tr_eui64(req->dst.u8));
+            return -ENODEV;
+        }
+        if (!ws_neigh_has_us(&neigh->fhss)) {
+            TRACE(TR_TX_ABORT, "tx-abort %-9s: unknown unicast schedule for %s",
+                  tr_ws_frame(req->frame_type), tr_eui64(req->dst.u8));
+            return -ENOLINK;
+        }
+        break;
+    case HIF_FHSS_TYPE_FFN_BC:
+    case HIF_FHSS_TYPE_LFN_BC:
+    case HIF_FHSS_TYPE_ASYNC:
+        BUG_ON(req->ack_req);
+        neigh = NULL;
+        break;
+    }
+
     frame_ctx = ws_if_frame_ctx_new(ws, req->frame_type, hdr.key_index);
     if (!frame_ctx)
-        return;
+        return -ENOMEM;
     frame_ctx->dst =  hdr.dst;
     if (hdr.ack_req)
         has_rates = ws_fill_rates(ws, neigh, frame_ctx->rates);
@@ -771,4 +800,5 @@ void ws_if_send(struct ws_ctx *ws, struct ws_req *req)
                     neigh ? neigh->frame_counter_min : NULL,
                     has_rates ? frame_ctx->rates : NULL, 0);
     iobuf_free(&iobuf);
+    return 0;
 }
