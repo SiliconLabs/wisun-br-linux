@@ -69,6 +69,7 @@ static void dc_on_disc_timer_timeout(struct timer_group *group, struct timer_ent
     struct dc *dc = container_of(timer, struct dc, disc_timer);
     struct ws_req req = {
         .fhss_type     = HIF_FHSS_TYPE_ASYNC,
+        .pan_id        = UINT16_MAX,
         .wh_ies.sl_utt = true,
         .wp_ies.us     = true,
     };
