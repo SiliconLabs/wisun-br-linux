@@ -80,6 +80,7 @@ struct ws_frame_ctx {
 SLIST_HEAD(ws_frame_ctx_list, ws_frame_ctx);
 
 struct ws_req {
+    bool ack_req;
     struct eui64 dst;
     uint8_t sec_level;
     struct wh_ie_list wh_ies;

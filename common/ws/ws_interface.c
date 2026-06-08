@@ -727,7 +727,7 @@ void ws_if_send(struct ws_ctx *ws, struct ws_req *req)
         .frame_type   = IEEE802154_FRAME_TYPE_DATA,
         .seqno        = req->pkt || req->fhss_type == HIF_FHSS_TYPE_FFN_BC ? ws->seqno++ : -1,
         .pan_id       = req->fhss_type != HIF_FHSS_TYPE_FFN_UC ? ws->pan_id : UINT16_MAX,
-        .ack_req      = req->fhss_type == HIF_FHSS_TYPE_FFN_UC,
+        .ack_req      = req->ack_req,
         .sec_level    = req->sec_level,
         .key_index    = req->sec_level ? ws->gak_index : 0,
         .src          = ws->rcp.eui64,
