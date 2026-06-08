@@ -403,77 +403,25 @@ void ws_if_recv_cnf(struct rcp *rcp, const struct rcp_tx_cnf *hif_cnf)
 
 int ws_if_send_data(struct ws_ctx *ws, const void *pkt, size_t pkt_len, const struct eui64 *dst)
 {
-    struct ws_neigh *neigh = ws_neigh_get(&ws->neigh_table, dst);
-    struct ieee802154_hdr hdr = {
-        .frame_type = IEEE802154_FRAME_TYPE_DATA,
-        .ack_req    = neigh,
-        .dst        = *dst,
-        .src        = ws->rcp.eui64,
-        .pan_id     = neigh ? UINT16_MAX : ws->pan_id,
-        .seqno      = ws->seqno++, // TODO: think more about how seqno should be handled
-        .sec_level  = IEEE802154_SEC_LEVEL_ENC_MIC64,
-        .key_index  = ws->gak_index,
-    };
-    struct mpx_ie ie_mpx = {
-        .transfer_type = MPX_FT_FULL_FRAME,
-        .multiplex_id  = MPX_ID_6LOWPAN,
-    };
-    struct wh_ie_list wh_ies = {
-        .utt = true,
-        .bt  = ws->fhss.bc_interval != 0,
+    struct ws_req req = {
+        .ack_req      = !eui64_is_bc(dst),
+        .dst          = *dst,
+        .pan_id       = eui64_is_bc(dst) ? ws->pan_id : UINT16_MAX,
+        .sec_level    = IEEE802154_SEC_LEVEL_ENC_MIC64,
+        .wh_ies.utt   = true,
+        .wh_ies.bt    = ws->fhss.bc_interval != 0,
         // TODO: LBT-IE
-    };
-    struct wp_ie_list wp_ies = {
-        .us  = true, // TODO: only include US-IE if 1st unicast frame to neighbor
-        .pom = ws->phy.phy_op_modes[0] != 0,
+        .wp_ies.us    = true, // TODO: only include US-IE if 1st unicast frame to neighbor
+        .wp_ies.pom   = ws->phy.phy_op_modes[0] != 0,
         // TODO: JM-IE
+        .multiplex_id = MPX_ID_6LOWPAN,
+        .pkt          = pkt,
+        .pkt_len      = pkt_len,
+        .frame_type   = WS_FT_DATA,
+        .fhss_type    = eui64_is_bc(dst) ? HIF_FHSS_TYPE_FFN_BC : HIF_FHSS_TYPE_FFN_UC,
     };
-    struct ws_frame_ctx *frame_ctx;
-    struct iobuf_write iobuf = { };
-    bool has_rates = false;
-    int offset;
 
-    if (!ws->gak_index) {
-        TRACE(TR_TX_ABORT, "tx-abort %-9s: security not ready", "15.4");
-        return -EAGAIN;
-    }
-    if (!eui64_is_bc(dst) && !neigh) {
-        TRACE(TR_TX_ABORT, "tx-abort %-9s: unknown neighbor %s", "15.4", tr_eui64(dst->u8));
-        return -ETIMEDOUT;
-    }
-    if (neigh && !ws_neigh_has_us(&neigh->fhss)) {
-        TRACE(TR_TX_ABORT, "tx-abort %-9s: unknown unicast schedule for %s", "15.4", tr_eui64(dst->u8));
-        return -EINVAL;
-    }
-
-    frame_ctx = ws_if_frame_ctx_new(ws, WS_FT_DATA, hdr.key_index);
-    if (!frame_ctx)
-        return -ENOMEM;
-    frame_ctx->dst = hdr.dst;
-    if (hdr.ack_req)
-        has_rates = ws_fill_rates(ws, neigh, frame_ctx->rates);
-
-    ieee802154_frame_write_hdr(&iobuf, &hdr);
-
-    ws_write_ies(ws, &iobuf, WS_FT_DATA, &wh_ies, &wp_ies, ie_mpx.multiplex_id);
-
-    offset = ieee802154_ie_push_payload(&iobuf, IEEE802154_IE_ID_MPX);
-    mpx_ie_write(&iobuf, &ie_mpx);
-    iobuf_push_data(&iobuf, pkt, pkt_len);
-    ieee802154_ie_fill_len_payload(&iobuf, offset);
-
-    ieee802154_reserve_mic(&iobuf, &hdr);
-
-    TRACE(TR_15_4_DATA, "tx-15.4 %-9s dst:%s", tr_ws_frame(WS_FT_DATA), tr_eui64(hdr.dst.u8));
-    rcp_req_data_tx(&ws->rcp,
-                    iobuf.data, iobuf.len,
-                    frame_ctx->handle,
-                    neigh ? HIF_FHSS_TYPE_FFN_UC : HIF_FHSS_TYPE_FFN_BC,
-                    neigh ? &neigh->fhss : NULL,
-                    neigh ? neigh->frame_counter_min : NULL,
-                    has_rates ? frame_ctx->rates: NULL, 0);
-    iobuf_free(&iobuf);
-    return frame_ctx->handle;
+    return ws_if_send(ws, &req);
 }
 
 void ws_if_send_eapol(struct ws_ctx *ws, uint8_t kmp_id,
@@ -481,121 +429,51 @@ void ws_if_send_eapol(struct ws_ctx *ws, uint8_t kmp_id,
                       const struct eui64 *dst,
                       const struct eui64 *ea)
 {
-    struct ieee802154_hdr hdr = {
-        .frame_type = IEEE802154_FRAME_TYPE_DATA,
-        .ack_req    = true,
-        .dst        = *dst,
-        .src        = ws->rcp.eui64,
-        .seqno      = ws->seqno++, // TODO: think more about how seqno should be handled
-        .pan_id     = UINT16_MAX,
-    };
-    struct mpx_ie ie_mpx = {
-        .transfer_type = MPX_FT_FULL_FRAME,
-        .multiplex_id  = MPX_ID_KMP,
-    };
-    struct wh_ie_list wh_ies = {
-        .utt = true,
-        .bt  = ws->fhss.bc_interval != 0,
-        .ea  = ea,
+    struct ws_req req = {
+        .ack_req      = true,
+        .dst          = *dst,
+        .pan_id       = UINT16_MAX,
+        .wh_ies.utt   = true,
+        .wh_ies.bt    = ws->fhss.bc_interval != 0,
+        .wh_ies.ea    = ea,
         // TODO: LBT-IE
+        .wp_ies.us    = true, // TODO: only include US-IE if 1st unicast frame to neighbor
+        .wp_ies.pom   = ws->phy.phy_op_modes[0] != 0,
+        .multiplex_id = MPX_ID_KMP,
+        .kmp_id       = kmp_id,
+        .pkt          = pkt,
+        .pkt_len      = pkt_len,
+        .frame_type   = WS_FT_EAPOL,
+        .fhss_type    = HIF_FHSS_TYPE_FFN_UC,
     };
-    struct wp_ie_list wp_ies = {
-        .us  = true, // TODO: only include US-IE if 1st unicast frame to neighbor
-        .pom = ws->phy.phy_op_modes[0] != 0,
-    };
-    struct ws_frame_ctx *frame_ctx;
-    struct iobuf_write iobuf = { };
-    struct ws_neigh *neigh;
-    bool has_rates;
-    int offset;
 
-    neigh = ws_neigh_get(&ws->neigh_table, dst);
-    if (!neigh) {
-        TRACE(TR_TX_ABORT, "tx-abort %-9s: unknown neighbor %s", "15.4", tr_eui64(dst->u8));
-        return;
-    }
-
-    frame_ctx = ws_if_frame_ctx_new(ws, WS_FT_EAPOL, hdr.key_index);
-    if (!frame_ctx)
-        return;
-    frame_ctx->dst = hdr.dst;
-    has_rates = ws_fill_rates(ws, neigh, frame_ctx->rates);
-
-    ieee802154_frame_write_hdr(&iobuf, &hdr);
-
-    ws_write_ies(ws, &iobuf, WS_FT_EAPOL, &wh_ies, &wp_ies, MPX_ID_KMP);
-
-    offset = ieee802154_ie_push_payload(&iobuf, IEEE802154_IE_ID_MPX);
-    mpx_ie_write(&iobuf, &ie_mpx);
-    iobuf_push_u8(&iobuf, kmp_id);
-    iobuf_push_data(&iobuf, pkt, pkt_len);
-    ieee802154_ie_fill_len_payload(&iobuf, offset);
-
-    TRACE(TR_15_4_DATA, "tx-15.4 %-9s dst:%s", tr_ws_frame(WS_FT_EAPOL), tr_eui64(dst->u8));
-    rcp_req_data_tx(&ws->rcp,
-                    iobuf.data, iobuf.len,
-                    frame_ctx->handle,
-                    HIF_FHSS_TYPE_FFN_UC,
-                    &neigh->fhss,
-                    neigh->frame_counter_min,
-                    has_rates ? frame_ctx->rates : NULL, 0);
-    iobuf_free(&iobuf);
+    ws_if_send(ws, &req);
 }
 
 void ws_if_send_pas(struct ws_ctx *ws)
 {
-    struct ieee802154_hdr hdr = {
-        .frame_type   = IEEE802154_FRAME_TYPE_DATA,
-        .seqno        = -1,
-        .pan_id       = UINT16_MAX,
-        .dst          = EUI64_BC,
-        .src          = ws->rcp.eui64,
+    struct ws_req req = {
+        .dst            = EUI64_BC,
+        .pan_id         = UINT16_MAX,
+        .wh_ies.utt     = true,
+        .wp_ies.us      = true,
+        .wp_ies.netname = true,
+        .wp_ies.pom     = ws->phy.phy_op_modes[0] != 0,
+        .frame_type     = WS_FT_PAS,
+        .fhss_type      = HIF_FHSS_TYPE_ASYNC,
     };
-    struct wh_ie_list wh_ies = {
-        .utt = true,
-    };
-    struct wp_ie_list wp_ies = {
-        .us      = true,
-        .netname = true,
-        .pom     = ws->phy.phy_op_modes[0] != 0,
-    };
-    struct ws_frame_ctx *frame_ctx;
-    struct iobuf_write iobuf = { };
 
-    frame_ctx = ws_if_frame_ctx_new(ws, WS_FT_PAS, hdr.key_index);
-    if (!frame_ctx)
-        return;
-    frame_ctx->dst = hdr.dst;
-
-    ieee802154_frame_write_hdr(&iobuf, &hdr);
-
-    ws_write_ies(ws, &iobuf, WS_FT_PAS, &wh_ies, &wp_ies, 0);
-
-    TRACE(TR_15_4_MNGT, "tx-15.4 %-9s", tr_ws_frame(WS_FT_PAS));
-    rcp_req_data_tx(&ws->rcp,
-                    iobuf.data, iobuf.len,
-                    frame_ctx->handle,
-                    HIF_FHSS_TYPE_ASYNC,
-                    NULL, 0,
-                    NULL, 0);
-    iobuf_free(&iobuf);
+    ws_if_send(ws, &req);
 }
 
 void ws_if_send_pa(struct ws_ctx *ws, uint16_t pan_size, uint16_t routing_cost)
 {
-    struct ieee802154_hdr hdr = {
-        .frame_type = IEEE802154_FRAME_TYPE_DATA,
-        .seqno      = -1,
-        .pan_id     = ws->pan_id,
-        .dst        = EUI64_BC,
-        .src        = ws->rcp.eui64,
-    };
-    struct wh_ie_list wh_ies = {
-        .utt = true,
-    };
-    struct wp_ie_list wp_ies = {
-        .us  = true,
-        .pan = &(struct ws_pan_ie) {
+    struct ws_req req = {
+        .dst            = EUI64_BC,
+        .pan_id         = ws->pan_id,
+        .wh_ies.utt     = true,
+        .wp_ies.us      = true,
+        .wp_ies.pan = &(struct ws_pan_ie) {
             .pan_size         = pan_size,
             .routing_cost     = routing_cost,
             .use_parent_bs_ie = 1,
@@ -604,120 +482,48 @@ void ws_if_send_pa(struct ws_ctx *ws, uint16_t pan_size, uint16_t routing_cost)
             // Reserved
             .fan_tps_version  = WS_FAN_VERSION_1_1,
         },
-        .netname = true,
-        .jm      = ws->has_jm,
-        .pom     = ws->phy.phy_op_modes[0] != 0,
+        .wp_ies.netname = true,
+        .wp_ies.jm      = ws->has_jm,
+        .wp_ies.pom     = ws->phy.phy_op_modes[0] != 0,
+        .frame_type     = WS_FT_PA,
+        .fhss_type      = HIF_FHSS_TYPE_ASYNC,
     };
-    struct ws_frame_ctx *frame_ctx;
-    struct iobuf_write iobuf = { };
-    uint8_t frame_type = WS_FT_PA;
 
-    frame_ctx = ws_if_frame_ctx_new(ws, frame_type, hdr.key_index);
-    if (!frame_ctx)
-        return;
-    frame_ctx->dst = hdr.dst;
-
-    ieee802154_frame_write_hdr(&iobuf, &hdr);
-
-    ws_write_ies(ws, &iobuf, frame_type, &wh_ies, &wp_ies, 0);
-
-    TRACE(TR_15_4_MNGT, "tx-15.4 %-9s", tr_ws_frame(frame_type));
-    rcp_req_data_tx(&ws->rcp,
-                    iobuf.data, iobuf.len,
-                    frame_ctx->handle,
-                    HIF_FHSS_TYPE_ASYNC,
-                    NULL, 0,
-                    NULL, 0);
-    iobuf_free(&iobuf);
+    ws_if_send(ws, &req);
 }
 
 void ws_if_send_pcs(struct ws_ctx *ws, uint16_t pan_id)
 {
-    struct ieee802154_hdr hdr = {
-        .frame_type   = IEEE802154_FRAME_TYPE_DATA,
-        .seqno        = -1,
-        .pan_id       = pan_id,
-        .dst          = EUI64_BC,
-        .src          = ws->rcp.eui64,
+    struct ws_req req = {
+        .dst            = EUI64_BC,
+        .pan_id         = pan_id,
+        .wh_ies.utt     = true,
+        .wp_ies.us      = true,
+        .wp_ies.netname = true,
+        .frame_type     = WS_FT_PCS,
+        .fhss_type      = HIF_FHSS_TYPE_ASYNC,
     };
-    struct wh_ie_list wh_ies = {
-        .utt = true,
-    };
-    struct wp_ie_list wp_ies = {
-        .us      = true,
-        .netname = true,
-    };
-    struct ws_frame_ctx *frame_ctx;
-    struct iobuf_write iobuf = { };
 
-    frame_ctx = ws_if_frame_ctx_new(ws, WS_FT_PCS, hdr.key_index);
-    if (!frame_ctx)
-        return;
-    frame_ctx->dst = hdr.dst;
-
-    ieee802154_frame_write_hdr(&iobuf, &hdr);
-
-    ws_write_ies(ws, &iobuf, WS_FT_PCS, &wh_ies, &wp_ies, 0);
-
-    TRACE(TR_15_4_MNGT, "tx-15.4 %-9s panid:0x%x", tr_ws_frame(WS_FT_PCS), hdr.pan_id);
-    rcp_req_data_tx(&ws->rcp,
-                    iobuf.data, iobuf.len,
-                    frame_ctx->handle,
-                    HIF_FHSS_TYPE_ASYNC,
-                    NULL, 0,
-                    NULL, 0);
-    iobuf_free(&iobuf);
+    ws_if_send(ws, &req);
 }
 
 void ws_if_send_pc(struct ws_ctx *ws)
 {
-    struct ieee802154_hdr hdr = {
-        .frame_type = IEEE802154_FRAME_TYPE_DATA,
-        .seqno      = -1,
-        .pan_id     = ws->pan_id,
-        .dst        = EUI64_BC,
-        .src        = ws->rcp.eui64,
-        .sec_level  = IEEE802154_SEC_LEVEL_ENC_MIC64,
-        .key_index  = ws->gak_index,
+    struct ws_req req = {
+        .dst            = EUI64_BC,
+        .pan_id         = ws->pan_id,
+        .sec_level      = IEEE802154_SEC_LEVEL_ENC_MIC64,
+        .wh_ies.utt     = true,
+        .wh_ies.bt      = true,
+        .wp_ies.us      = true,
+        .wp_ies.bs      = true,
+        .wp_ies.panver  = true,
+        .wp_ies.gtkhash = true,
+        .frame_type     = WS_FT_PC,
+        .fhss_type      = HIF_FHSS_TYPE_ASYNC,
     };
-    struct wh_ie_list wh_ies = {
-        .utt = true,
-        .bt  = true,
-    };
-    struct wp_ie_list wp_ies = {
-        .us      = true,
-        .bs      = true,
-        .panver  = true,
-        .gtkhash = true,
-    };
-    struct ws_frame_ctx *frame_ctx;
-    struct iobuf_write iobuf = { };
-    uint8_t frame_type = WS_FT_PC;
 
-    if (!ws->gak_index) {
-        TRACE(TR_TX_ABORT, "tx-abort %-9s: security not ready", "15.4");
-        return;
-    }
-
-    frame_ctx = ws_if_frame_ctx_new(ws, frame_type, hdr.key_index);
-    if (!frame_ctx)
-        return;
-    frame_ctx->dst = hdr.dst;
-
-    ieee802154_frame_write_hdr(&iobuf, &hdr);
-
-    ws_write_ies(ws, &iobuf, frame_type, &wh_ies, &wp_ies, 0);
-
-    ieee802154_reserve_mic(&iobuf, &hdr);
-
-    TRACE(TR_15_4_MNGT, "tx-15.4 %-9s", tr_ws_frame(frame_type));
-    rcp_req_data_tx(&ws->rcp,
-                    iobuf.data, iobuf.len,
-                    frame_ctx->handle,
-                    HIF_FHSS_TYPE_ASYNC,
-                    NULL, 0,
-                    NULL, 0);
-    iobuf_free(&iobuf);
+    ws_if_send(ws, &req);
 }
 
 int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
@@ -808,5 +614,5 @@ int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
                     neigh ? neigh->frame_counter_min : NULL,
                     has_rates ? frame_ctx->rates : NULL, 0);
     iobuf_free(&iobuf);
-    return 0;
+    return frame_ctx->handle;
 }
