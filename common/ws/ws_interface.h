@@ -89,6 +89,7 @@ struct ws_req {
     uint8_t frame_type;
     uint8_t fhss_type;
     uint16_t multiplex_id;
+    uint8_t kmp_id;
     const void *pkt;
     size_t pkt_len;
 };

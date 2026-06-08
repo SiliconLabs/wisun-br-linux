@@ -785,6 +785,8 @@ int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
     if (req->multiplex_id) {
         offset = ieee802154_ie_push_payload(&iobuf, IEEE802154_IE_ID_MPX);
         mpx_ie_write(&iobuf, &ie_mpx);
+        if (req->kmp_id)
+            iobuf_push_u8(&iobuf, req->kmp_id);
         iobuf_push_data(&iobuf, req->pkt, req->pkt_len);
         ieee802154_ie_fill_len_payload(&iobuf, offset);
     }
