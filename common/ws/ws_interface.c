@@ -725,7 +725,7 @@ void ws_if_send(struct ws_ctx *ws, struct ws_req *req)
     struct ws_neigh *neigh = ws_neigh_get(&ws->neigh_table, &req->dst);
     struct ieee802154_hdr hdr = {
         .frame_type   = IEEE802154_FRAME_TYPE_DATA,
-        .seqno        = req->pkt || req->fhss_type == HIF_FHSS_TYPE_FFN_BC ? ws->seqno++ : -1,
+        .seqno        = req->pkt ? ws->seqno++ : -1,
         .pan_id       = req->pan_id,
         .ack_req      = req->ack_req,
         .sec_level    = req->sec_level,
