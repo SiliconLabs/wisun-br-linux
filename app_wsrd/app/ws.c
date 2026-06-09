@@ -270,8 +270,8 @@ void ws_recv_pa(struct wsrd *wsrd, struct ws_ind *ind)
 
     ws_neigh_us_update(&wsrd->ws.fhss, &ind->neigh->fhss,
                        &ie_us.chan_plan, ie_us.dwell_interval);
-
-    // TODO: POM-IE
+    ws_wp_nested_pom_read(ind->ie_wp.data, ind->ie_wp.data_size,
+                          &ind->neigh->pom_ie);
 
     /*
      *   Wi-SUN FAN 1.1v09, 6.3.4.6.3.1 Usage of Trickle Timers
@@ -321,6 +321,8 @@ static void ws_recv_pas(struct wsrd *wsrd, struct ws_ind *ind)
 
     ws_neigh_us_update(&wsrd->ws.fhss, &ind->neigh->fhss,
                        &ie_us.chan_plan, ie_us.dwell_interval);
+    ws_wp_nested_pom_read(ind->ie_wp.data, ind->ie_wp.data_size,
+                          &ind->neigh->pom_ie);
 
     /*
      *   Wi-SUN FAN 1.1v09, 6.3.4.6.3.1 Usage of Trickle Timers
@@ -625,6 +627,8 @@ void ws_recv_data(struct wsrd *wsrd, struct ws_ind *ind)
         ws_neigh_us_update(&wsrd->ws.fhss, &ind->neigh->fhss,
                            &ie_us.chan_plan, ie_us.dwell_interval);
     }
+    ws_wp_nested_pom_read(ind->ie_wp.data, ind->ie_wp.data_size,
+                          &ind->neigh->pom_ie);
 
     lowpan_recv(&wsrd->ipv6,
                 ie_mpx.frame_ptr, ie_mpx.frame_length,
@@ -676,6 +680,8 @@ void ws_recv_eapol(struct wsrd *wsrd, struct ws_ind *ind)
         ws_neigh_us_update(&wsrd->ws.fhss, &ind->neigh->fhss, &ie_us.chan_plan, ie_us.dwell_interval);
     if (has_bs_ie)
         ws_neigh_bs_update(&wsrd->ws.fhss, &ind->neigh->fhss, &ie_bs);
+    ws_wp_nested_pom_read(ind->ie_wp.data, ind->ie_wp.data_size,
+                          &ind->neigh->pom_ie);
 
     buf.data = ie_mpx.frame_ptr;
     buf.data_size = ie_mpx.frame_length;
