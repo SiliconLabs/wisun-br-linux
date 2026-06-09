@@ -486,6 +486,12 @@ static struct in6_addr wsrd_dhcp_get_dst(struct dhcp_client *client)
     return parent_ll;
 }
 
+static void sighandler_exit(int signal)
+{
+    // Exit cleanly to dump coverage.
+    exit(EXIT_SUCCESS);
+}
+
 void sig_error_handler(int signal)
 {
     __PRINT(91, "bug: %s", strsignal(signal));
@@ -661,17 +667,8 @@ static void wsrd_handle_signal(struct wsrd *wsrd, int signal_fd)
 
     read_size = read(signal_fd, &fdsi, sizeof(fdsi));
     FATAL_ON(read_size != sizeof(fdsi), 2);
-    switch (fdsi.ssi_signo) {
-        case SIGTERM:
-            join_state_transition(wsrd, WSRD_EVENT_DISCONNECT);
-            break;
-        case SIGINT:
-        case SIGHUP:
-            // Exit cleanly to dump coverage.
-            exit(EXIT_SUCCESS);
-        default:
-            break;
-    }
+    if (fdsi.ssi_signo == SIGTERM)
+        join_state_transition(wsrd, WSRD_EVENT_DISCONNECT);
 }
 
 static void wsrd_poll(struct wsrd *wsrd, struct pollfd *pfd, const sigset_t *sig_mask)
@@ -733,6 +730,9 @@ int wsrd_main(int argc, char *argv[])
     sigaction(SIGBUS, &sigact, NULL);
     sigaction(SIGFPE, &sigact, NULL);
     sigaction(SIGQUIT, &sigact, NULL);
+    sigact.sa_handler = sighandler_exit;
+    sigaction(SIGINT, &sigact, NULL);
+    sigaction(SIGHUP, &sigact, NULL);
 
     parse_commandline(&wsrd->config, argc, argv);
     if (wsrd->config.color_output != -1)
@@ -772,8 +772,6 @@ int wsrd_main(int argc, char *argv[])
     INFO("Wi-SUN Router successfully started");
 
     sigemptyset(&sig_mask);
-    sigaddset(&sig_mask, SIGINT);
-    sigaddset(&sig_mask, SIGHUP);
     sigaddset(&sig_mask, SIGTERM);
     // Block signals so they are delivered via signalfd, not asynchronously
     sigprocmask(SIG_BLOCK, &sig_mask, NULL);
