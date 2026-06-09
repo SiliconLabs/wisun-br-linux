@@ -16,12 +16,43 @@
 #include <errno.h>
 
 #include "common/dbus.h"
+#include "common/ws/ws_mode_switch.h"
 #include "common/crypto/ws_keys.h"
 #include "common/memutils.h"
 #include "common/version.h"
 #include "app_wsrd/app/wsrd.h"
 
 #include "dbus.h"
+
+int dbus_set_link_mode_switch(sd_bus_message *m, void *userdata, sd_bus_error *ret_error)
+{
+    struct ws_ctx *ws = userdata;
+    const struct eui64 *eui64;
+    struct ws_neigh *neigh;
+    uint32_t phy_mode_id;
+    size_t eui64_len;
+    uint8_t mode;
+    int ret;
+
+    sd_bus_message_read_array(m, 'y', (const void **)&eui64, &eui64_len);
+    sd_bus_message_read_basic(m, 'u', &phy_mode_id);
+    sd_bus_message_read_basic(m, 'y', &mode);
+
+    if (eui64_len == 0) {
+        neigh = NULL;
+    } else if (eui64_len == 8) {
+        neigh = ws_neigh_get(&ws->neigh_table, eui64);
+        if (!neigh)
+            return sd_bus_error_set_errno(ret_error, ENODEV);
+    } else {
+        return sd_bus_error_set_errno(ret_error, EINVAL);
+    }
+
+    ret = ws_mode_switch_set(&ws->phy, neigh, mode, phy_mode_id);
+    if (ret < 0)
+        return sd_bus_error_set_errno(ret_error, -ret);
+    return sd_bus_reply_method_return(m, NULL);
+}
 
 static int dbus_join_multicast_group(sd_bus_message *m, void *userdata, sd_bus_error *ret_error)
 {
@@ -196,6 +227,7 @@ int dbus_get_duty_cycle_level(sd_bus *bus, const char *path, const char *interfa
 
 const struct sd_bus_vtable wsrd_dbus_vtable[] = {
     SD_BUS_VTABLE_START(0),
+    SD_BUS_METHOD_WITH_OFFSET("SetLinkModeSwitch", "ayuy", NULL, dbus_set_link_mode_switch,  offsetof(struct wsrd, ws), 0),
     SD_BUS_METHOD_WITH_OFFSET("JoinMulticastGroup",  "ay", NULL, dbus_join_multicast_group,  offsetof(struct wsrd, ipv6), 0),
     SD_BUS_METHOD_WITH_OFFSET("LeaveMulticastGroup", "ay", NULL, dbus_leave_multicast_group, offsetof(struct wsrd, ipv6), 0),
     SD_BUS_METHOD_WITH_OFFSET("TxDurationReset",     NULL, NULL, dbus_tx_duration_reset,     offsetof(struct wsrd, ws), 0),
