@@ -97,14 +97,6 @@ void print_help_br(FILE *stream) {
     fprintf(stream, "Wi-SUN related options:\n");
     fprintf(stream, "  -l, --list-rf-configs Retrieve the possible RF configurations from the RCP then exit. Most\n");
     fprintf(stream, "                          of parameters are ignored in this mode\n");
-    fprintf(stream, "  -n, --network=NAME    Set Wi-SUN network name\n");
-    fprintf(stream, "  -d, --domain=COUNTRY  Set Wi-SUN regulatory domain. Valid values: WW, EU, NA, JP...\n");
-    fprintf(stream, "  -m, --mode=VAL        Set operating mode. Valid values: 1a, 1b (default), 2a, 2b, 3, 4a,\n");
-    fprintf(stream, "                          4b and 5\n");
-    fprintf(stream, "  -c, --class=VAL       Set operating class. Valid values: 1 (default), 2, 3 or 4\n");
-    fprintf(stream, "  -S, --size=SIZE       Optimize network timings considering the number of expected nodes on\n");
-    fprintf(stream, "                          the network. Valid values: S (< 100, default), M (100-1000),\n");
-    fprintf(stream, "                          L (> 1000)\n");
     fprintf(stream, "\n");
     fprintf(stream, "Wi-SUN network authentication:\n");
     fprintf(stream, "  The following option are mandatory. Every option has to specify a file in PEM od DER\n");
@@ -264,6 +256,8 @@ void parse_commandline(struct wsbrd_conf *config, int argc, char *argv[],
     }
     optind = 1; /* reset getopt */
     while ((opt = getopt_long(argc, argv, opts_short, opts_long, NULL)) != -1) {
+        if (strchr("ndmcS", opt))
+            WARN("-%c is deprecated, use -o or -F", opt);
         if (optarg)
             strlcpy(info.value, optarg, sizeof(info.value));
         switch (opt) {
