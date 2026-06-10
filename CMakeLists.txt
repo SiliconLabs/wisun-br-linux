@@ -336,6 +336,7 @@ if(COMPILE_WSRD)
         common/ws/ws_ie.c
         common/ws/ws_ie_list.c
         common/ws/ws_interface.c
+        common/ws/ws_mode_switch.c
         common/ws/ws_neigh.c
         common/ws/ws_etx.c
         common/ws/ws_regdb.c
@@ -559,6 +560,7 @@ if(COMPILE_DEVTOOLS)
         common/ws/ws_ie_list.c
         common/ws/ws_ie_validation.c
         common/ws/ws_interface.c
+        common/ws/ws_mode_switch.c
         common/ws/ws_neigh.c
         common/ws/ws_etx.c
         common/ws/ws_regdb.c

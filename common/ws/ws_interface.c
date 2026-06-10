@@ -17,6 +17,7 @@
 #include "common/specs/ieee802159.h"
 #include "common/specs/ws.h"
 #include "common/ws/ws_ewma.h"
+#include "common/ws/ws_mode_switch.h"
 #include "common/sys_queue_extra.h"
 #include "common/ieee802154_ie.h"
 #include "common/string_extra.h"
@@ -148,7 +149,8 @@ static bool ws_fill_rates(struct ws_ctx *ws, struct ws_neigh *neigh,
     BUG_ON(!neigh);
 
     memset(rates, 0, sizeof(struct rcp_rate_info) * 4);
-    rates[0].phy_mode_id = ws->phy.params->phy_mode_id;
+    rates[0].phy_mode_id = ws_mode_switch_get(&ws->phy, neigh) ? :
+                           ws->phy.params->phy_mode_id;
     rates[0].tx_attempts = ws->phy.tx_attempts;
     rates[0].tx_power_dbm = ws->phy.tx_power_dbm;
 
@@ -157,8 +159,8 @@ static bool ws_fill_rates(struct ws_ctx *ws, struct ws_neigh *neigh,
                                 neigh->apc.txpow_dbm_ofdm :
                                 neigh->apc.txpow_dbm_fsk;
 
-    // TODO: mode switch
-    return rates[0].tx_power_dbm != ws->phy.tx_power_dbm;
+    return rates[0].phy_mode_id != ws->phy.params->phy_mode_id ||
+           rates[0].tx_power_dbm != ws->phy.tx_power_dbm;
 }
 
 static struct rcp_rate_info *ws_get_rate(struct rcp_rate_info rates[4], int tx_count)
