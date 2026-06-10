@@ -285,7 +285,7 @@ static void ws_llc_data_confirm(struct llc_data_base *base, struct llc_message *
                 if (ws_info->phy_config.enable_apc) {
                     rate = ws_llc_success_rate(msg->rate_list, confirm->hif.tx_retries + 1);
                     etsi_apc_update(&ws_neigh->apc,
-                                    rate ? rate->phy_mode_id : ws_info->phy_config.phy_mode_id_ms_base,
+                                    rate ? rate->phy_mode_id : ws_info->phy_config.params->phy_mode_id,
                                     ws_info->phy_config.tx_power_dbm, // TODO: get from CNF_DATA_TX
                                     ie_rsl,
                                     ws_info->phy_config.tx_power_dbm);
@@ -1151,7 +1151,7 @@ static void ws_llc_fill_rates(const struct ws_info *ws_info,
 
     phy_mode_id = ws_llc_mdr_phy_mode_get(&ws_info->phy_config, ws_neigh);
     if (!phy_mode_id)
-        phy_mode_id = ws_info->phy_config.phy_mode_id_ms_base;
+        phy_mode_id = ws_info->phy_config.params->phy_mode_id;
 
     phy_params = ws_regdb_phy_params(phy_mode_id, 0);
     if (!ws_neigh || !ws_info->phy_config.enable_apc)
@@ -1256,7 +1256,7 @@ static void ws_llc_lowpan_mpx_data_request(llc_data_base_t *base, mpx_user_t *us
     if (ws_neigh) {
         ws_llc_fill_rates(ws_info, ws_neigh, message->rate_list);
         // Do not send default params to the RCP to save some bytes
-        if (data_req.rate_list[0].phy_mode_id != ws_info->phy_config.phy_mode_id_ms_base ||
+        if (data_req.rate_list[0].phy_mode_id != ws_info->phy_config.params->phy_mode_id ||
             data_req.rate_list[0].tx_power_dbm != ws_info->phy_config.tx_power_dbm)
             memcpy(data_req.rate_list, message->rate_list, sizeof(data_req.rate_list));
         else
@@ -1517,13 +1517,13 @@ static void ws_llc_rate_handle_tx_conf(llc_data_base_t *base, const mcps_data_cn
     struct ws_phy_config *schedule = &base->net_if->ws_info.phy_config;
     uint8_t i;
 
-    if (data->success_phy_mode_id == schedule->phy_mode_id_ms_base)
+    if (data->success_phy_mode_id == schedule->params->phy_mode_id)
         neighbor->ms_tx_count++;
 
     if (data->hif.tx_retries) {
         // Look for mode switch retries
         for (i = 0; i < ARRAY_SIZE(data->retry_per_rate); i++) {
-            if (data->retry_per_rate[i].phy_mode_id == schedule->phy_mode_id_ms_base) {
+            if (data->retry_per_rate[i].phy_mode_id == schedule->params->phy_mode_id) {
                 neighbor->ms_retries_count += data->retry_per_rate[i].retries;
             }
         }

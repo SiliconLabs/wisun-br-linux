@@ -49,7 +49,6 @@ struct ws_phy_config {
     uint8_t phy_op_modes[FIELD_MAX(WS_MASK_POM_COUNT) + 1]; // +1 for sentinel
     uint8_t ms_mode;
     uint8_t phy_mode_id_ms_tx;
-    uint8_t phy_mode_id_ms_base;
     int     rcp_rail_config_index; // Index number in rcp.rail_config_list. Needed to configure the RCP.
 };
 

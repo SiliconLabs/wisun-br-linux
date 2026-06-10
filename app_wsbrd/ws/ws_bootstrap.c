@@ -217,7 +217,6 @@ int ws_bootstrap_set_domain_rf_config(struct net_if *cur)
     if (!ws_regdb_check_phy_chan_compat(phy_config->params, fhss_config->chan_params))
         WARN("non standard RF configuration in use");
 
-    phy_config->phy_mode_id_ms_base = phy_config->params->phy_mode_id;
     rcp_set_radio(cur->ws_info.rcp,
                   phy_config->rcp_rail_config_index,
                   phy_config->params->ofdm_mcs,
