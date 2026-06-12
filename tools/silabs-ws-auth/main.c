@@ -11,6 +11,7 @@
  *
  * [1]: https://www.silabs.com/about-us/legal/master-software-license-agreement
  */
+#include <psa/crypto.h>
 #include <mosquitto.h>
 #include <poll.h>
 
@@ -115,6 +116,8 @@ int main(int argc, char *argv[])
         if (ctx.cfg.storage_exit)
             return EXIT_SUCCESS;
     }
+
+    psa_crypto_init();
 
     mqtt_start(&ctx.mqtt, &ctx.cfg.mqtt);
     ctx.mqtt.on_connected = sl_auth_on_connected;

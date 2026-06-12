@@ -319,9 +319,10 @@ static int radius_verify_msg_auth(const struct auth_ctx *auth,
                                   const struct auth_supp_ctx *supp,
                                   const void *buf, size_t buf_len)
 {
+    psa_mac_operation_t op = PSA_MAC_OPERATION_INIT;
     const struct radius_attr *attr;
+    mbedtls_svc_key_id_t key_id;
     uint8_t msg_auth[16] = { };
-    mbedtls_md_context_t md;
     int offset_msg_auth;
 
     BUG_ON(buf_len < sizeof(struct radius_hdr));
@@ -334,18 +335,19 @@ static int radius_verify_msg_auth(const struct auth_ctx *auth,
         return -EINVAL;
 
     offset_msg_auth = (uintptr_t)attr - (uintptr_t)buf + sizeof(*attr);
-    mbedtls_md_init(&md);
-    xmbedtls_md_setup(&md, mbedtls_md_info_from_type(MBEDTLS_MD_MD5), 1);
-    xmbedtls_md_hmac_starts(&md, (const uint8_t *)auth->cfg->radius_secret, strlen(auth->cfg->radius_secret));
-    xmbedtls_md_hmac_update(&md, buf, offsetof(struct radius_hdr, auth));
-    xmbedtls_md_hmac_update(&md, supp->radius.auth, 16);
-    xmbedtls_md_hmac_update(&md, (const uint8_t *)buf + sizeof(struct radius_hdr),
-                                 offset_msg_auth - sizeof(struct radius_hdr));
-    xmbedtls_md_hmac_update(&md, msg_auth, 16);
-    xmbedtls_md_hmac_update(&md, (const uint8_t *)buf + offset_msg_auth + 16,
-                                 buf_len - offset_msg_auth - 16);
-    xmbedtls_md_hmac_finish(&md, msg_auth);
-    mbedtls_md_free(&md);
+
+    key_id = psa_import_key_hmac((const uint8_t *)auth->cfg->radius_secret,
+                                 strlen(auth->cfg->radius_secret), PSA_ALG_MD5);
+    xpsa_mac_sign_setup(&op, key_id, PSA_ALG_HMAC(PSA_ALG_MD5));
+    xpsa_mac_update(&op, buf, offsetof(struct radius_hdr, auth));
+    xpsa_mac_update(&op, supp->radius.auth, 16);
+    xpsa_mac_update(&op, (const uint8_t *)buf + sizeof(struct radius_hdr),
+                    offset_msg_auth - sizeof(struct radius_hdr));
+    xpsa_mac_update(&op, msg_auth, 16);
+    xpsa_mac_update(&op, (const uint8_t *)buf + offset_msg_auth + 16,
+                    buf_len - offset_msg_auth - 16);
+    xpsa_mac_sign_finish(&op, msg_auth, sizeof(msg_auth), (size_t[1]){ });
+    xpsa_destroy_key(key_id);
     return !memcmp(attr->val, msg_auth, 16) ? 0 : -EINVAL;
 }
 
@@ -515,6 +517,7 @@ void radius_send_eap(struct auth_ctx *auth, struct auth_supp_ctx *supp,
                      const void *buf, size_t buf_len)
 {
     const struct eap_hdr *eap = buf;
+    mbedtls_svc_key_id_t key_id;
     struct radius_hdr hdr = { };
     struct pktbuf pktbuf = { };
     const uint8_t *buf_ptr;
@@ -557,10 +560,12 @@ void radius_send_eap(struct auth_ctx *auth, struct auth_supp_ctx *supp,
     memcpy(pktbuf_head(&pktbuf) + offsetof(struct radius_hdr, len),
            &hdr.len, sizeof(hdr.len));
 
-    xmbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_MD5),
-                     (const uint8_t *)auth->cfg->radius_secret, strlen(auth->cfg->radius_secret),
+    key_id = psa_import_key_hmac((const uint8_t *)auth->cfg->radius_secret,
+                                 strlen(auth->cfg->radius_secret), PSA_ALG_MD5);
+    xpsa_mac_compute(key_id, PSA_ALG_HMAC(PSA_ALG_MD5),
                      pktbuf_head(&pktbuf), pktbuf_len(&pktbuf),
-                     pktbuf_head(&pktbuf) + offset_msg_auth);
+                     pktbuf_head(&pktbuf) + offset_msg_auth, 16, (size_t[1]){ });
+    xpsa_destroy_key(key_id);
 
     radius_send(auth, supp, pktbuf_head(&pktbuf), pktbuf_len(&pktbuf));
     auth_rt_timer_start(auth, supp, 0, pktbuf_head(&pktbuf), pktbuf_len(&pktbuf));

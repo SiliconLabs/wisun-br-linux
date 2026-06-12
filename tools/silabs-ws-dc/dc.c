@@ -12,6 +12,7 @@
  * [1]: https://www.silabs.com/about-us/legal/master-software-license-agreement
  */
 #include <linux/capability.h>
+#include <psa/crypto.h>
 #include <poll.h>
 
 #include "common/crypto/ws_keys.h"
@@ -287,6 +288,7 @@ int dc_main(int argc, char *argv[])
     if (dc->cfg.color_output != -1)
         g_enable_color_traces = dc->cfg.color_output;
 
+    psa_crypto_init();
     check_mbedtls_features();
 
     rcp_init(&dc->ws.rcp, &dc->cfg.rcp);

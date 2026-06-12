@@ -27,11 +27,11 @@
 #include "common/log.h"
 
 #include <mbedtls/build_info.h>
-#include <mbedtls/md.h>
 #include <mbedtls/md5.h>
 #include <mbedtls/pem.h>
 #include <mbedtls/sha256.h>
 #include <mbedtls/ssl.h>
+#include <psa/crypto.h>
 
 static inline const mbedtls_pk_context *mbedtls_x509_crt_pk(const mbedtls_x509_crt *crt)
 {
@@ -80,11 +80,6 @@ static inline void mbedtls_ssl_conf_max_tls_version(mbedtls_ssl_config *conf,
              __func__, #func, tr_mbedtls_err(-ret)); \
 } while (0)
 
-#define xmbedtls_md_setup(ctx, md_info, hmac)                       XMBEDTLS(md_setup, ctx, md_info, hmac)
-#define xmbedtls_md_hmac_starts(ctx, key, keylen)                   XMBEDTLS(md_hmac_starts, ctx, key, keylen)
-#define xmbedtls_md_hmac_update(ctx, input, ilen)                   XMBEDTLS(md_hmac_update, ctx, input, ilen)
-#define xmbedtls_md_hmac_finish(ctx, output)                        XMBEDTLS(md_hmac_finish, ctx, output)
-#define xmbedtls_md_hmac(md_info, key, keylen, input, ilen, output) XMBEDTLS(md_hmac, md_info, key, keylen, input, ilen, output)
 #define xmbedtls_md5_starts(ctx)                                    XMBEDTLS(md5_starts, ctx)
 #define xmbedtls_md5_update(ctx, input, ilen)                       XMBEDTLS(md5_update, ctx, input, ilen)
 #define xmbedtls_md5_finish(ctx, output)                            XMBEDTLS(md5_finish, ctx, output)
@@ -93,6 +88,34 @@ static inline void mbedtls_ssl_conf_max_tls_version(mbedtls_ssl_config *conf,
 #define xmbedtls_sha256_finish(ctx, output)                         XMBEDTLS(sha256_finish, ctx, output)
 #define xmbedtls_sha256(input, ilen, output, is224)                 XMBEDTLS(sha256, input, ilen, output, is224)
 #define xmbedtls_entropy_add_source(ctx, f, p, threshold, strong)   XMBEDTLS(entropy_add_source, ctx, f, p, threshold, strong)
+
+#define XPSA(func, ...) do { \
+    psa_status_t ret; \
+    \
+    ret = psa_##func(__VA_ARGS__); \
+    FATAL_ON(ret < 0, 2, "%s: psa_%s: %i", \
+             __func__, #func, ret); \
+} while (0)
+
+#define xpsa_import_key(attrs, key, klen, key_id)                  XPSA(import_key, attrs, key, klen, key_id)
+#define xpsa_destroy_key(key_id)                                   XPSA(destroy_key, key_id)
+#define xpsa_mac_sign_setup(op, key_id, alg)                       XPSA(mac_sign_setup, op, key_id, alg)
+#define xpsa_mac_sign_finish(op, out, olen, retlen)                XPSA(mac_sign_finish, op, out, olen, retlen)
+#define xpsa_mac_update(op, in, ilen)                              XPSA(mac_update, op, in, ilen)
+#define xpsa_mac_compute(key_id, alg, in, ilen, out, olen, retlen) XPSA(mac_compute, key_id, alg, in, ilen, out, olen, retlen)
+
+static inline mbedtls_svc_key_id_t psa_import_key_hmac(const uint8_t *key, size_t key_len,
+                                                       psa_algorithm_t hash_alg)
+{
+    mbedtls_svc_key_id_t key_id = MBEDTLS_SVC_KEY_ID_INIT;
+    psa_key_attributes_t attrs = PSA_KEY_ATTRIBUTES_INIT;
+
+    psa_set_key_type(&attrs, PSA_KEY_TYPE_HMAC);
+    psa_set_key_algorithm(&attrs, PSA_ALG_HMAC(hash_alg));
+    psa_set_key_usage_flags(&attrs, PSA_KEY_USAGE_SIGN_HASH);
+    xpsa_import_key(&attrs, key, key_len, &key_id);
+    return key_id;
+}
 
 #endif
 

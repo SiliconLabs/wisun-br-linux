@@ -13,6 +13,7 @@
  */
 #include <linux/capability.h>
 #include <sys/signalfd.h>
+#include <psa/crypto.h>
 #include <poll.h>
 #include <stdlib.h>
 #include <string.h>
@@ -738,6 +739,7 @@ int wsrd_main(int argc, char *argv[])
     if (wsrd->config.color_output != -1)
         g_enable_color_traces = wsrd->config.color_output;
 
+    psa_crypto_init();
     check_mbedtls_features();
 
     if (wsrd->config.storage_delete) {

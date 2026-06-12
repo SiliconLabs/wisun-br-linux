@@ -50,6 +50,7 @@ static void supp_key_update_failure_timer(struct supp_ctx *supp)
 
 static void supp_key_message_send(struct supp_ctx *supp, struct eapol_key_frame *response)
 {
+    mbedtls_svc_key_id_t key_id;
     struct pktbuf buf = { };
     const uint8_t *ptk;
     uint8_t hmac[20];
@@ -79,9 +80,12 @@ static void supp_key_message_send(struct supp_ctx *supp, struct eapol_key_frame 
      *   IEEE 802.11-2020, 12.7.6 4-way handshake
      * MIC(KCK, EAPOL)
      */
-    xmbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA1),
-                     ieee80211_kck(ptk), IEEE80211_AKM_1_KCK_LEN_BYTES,
-                     pktbuf_head(&buf), pktbuf_len(&buf), hmac);
+    key_id = psa_import_key_hmac(ieee80211_kck(ptk), IEEE80211_AKM_1_KCK_LEN_BYTES,
+                                 PSA_ALG_SHA_1);
+    xpsa_mac_compute(key_id, PSA_ALG_HMAC(PSA_ALG_SHA_1),
+                     pktbuf_head(&buf), pktbuf_len(&buf),
+                     hmac, sizeof(hmac), (size_t[1]){ });
+    xpsa_destroy_key(key_id);
     memcpy(response->mic, hmac, sizeof(response->mic));
 
     // Update MIC

@@ -38,20 +38,20 @@ bool ieee80211_is_mic_valid(const uint8_t ptk[48], const struct eapol_key_frame 
         .packet_type        = EAPOL_PACKET_TYPE_KEY,
         .packet_body_length = htobe16(sizeof(*frame) + data_len),
     };
-    mbedtls_md_context_t sha1;
+    psa_mac_operation_t op = PSA_MAC_OPERATION_INIT;
+    mbedtls_svc_key_id_t key_id;
     uint8_t hmac[20] = { };
 
-    mbedtls_md_init(&sha1);
-    xmbedtls_md_setup(&sha1, mbedtls_md_info_from_type(MBEDTLS_MD_SHA1), 1);
-    xmbedtls_md_hmac_starts(&sha1, ieee80211_kck(ptk), IEEE80211_AKM_1_KCK_LEN_BYTES);
-    xmbedtls_md_hmac_update(&sha1, (uint8_t *)&eapol, sizeof(eapol));
-    xmbedtls_md_hmac_update(&sha1, (uint8_t *)frame, offsetof(struct eapol_key_frame, mic));
-    xmbedtls_md_hmac_update(&sha1, hmac, sizeof(frame->mic));
-    xmbedtls_md_hmac_update(&sha1, (uint8_t *)frame + offsetof(struct eapol_key_frame, mic) + sizeof(frame->mic),
-                            sizeof(*frame) - offsetof(struct eapol_key_frame, mic) - sizeof(frame->mic));
-    xmbedtls_md_hmac_update(&sha1, data, data_len);
-    xmbedtls_md_hmac_finish(&sha1, hmac);
-    mbedtls_md_free(&sha1);
+    key_id = psa_import_key_hmac(ieee80211_kck(ptk), IEEE80211_AKM_1_KCK_LEN_BYTES, PSA_ALG_SHA_1);
+    xpsa_mac_sign_setup(&op, key_id, PSA_ALG_HMAC(PSA_ALG_SHA_1));
+    xpsa_mac_update(&op, (uint8_t *)&eapol, sizeof(eapol));
+    xpsa_mac_update(&op, (uint8_t *)frame, offsetof(struct eapol_key_frame, mic));
+    xpsa_mac_update(&op, hmac, sizeof(frame->mic));
+    xpsa_mac_update(&op, (uint8_t *)frame + offsetof(struct eapol_key_frame, mic) + sizeof(frame->mic),
+                    sizeof(*frame) - offsetof(struct eapol_key_frame, mic) - sizeof(frame->mic));
+    xpsa_mac_update(&op, data, data_len);
+    xpsa_mac_sign_finish(&op, hmac, sizeof(hmac), (size_t[1]){ });
+    xpsa_destroy_key(key_id);
     return !memcmp(hmac, frame->mic, sizeof(frame->mic));
 }
 
@@ -61,20 +61,20 @@ void ieee80211_prf(const uint8_t *key, size_t key_len, const char *label,
 {
     // Original algorithm works on block of 160 bits. This implementation refers
     // to 20 bytes instead.
-    mbedtls_md_context_t sha1;
+    psa_mac_operation_t op = PSA_MAC_OPERATION_INIT;
+    mbedtls_svc_key_id_t key_id;
     uint8_t hmac[20];
 
-    mbedtls_md_init(&sha1);
-    xmbedtls_md_setup(&sha1, mbedtls_md_info_from_type(MBEDTLS_MD_SHA1), 1);
+    key_id = psa_import_key_hmac(key, key_len, PSA_ALG_SHA_1);
     for (uint8_t i = 0; i < divup(result_size, 20); i++) {
-        xmbedtls_md_hmac_starts(&sha1, key, key_len);
-        xmbedtls_md_hmac_update(&sha1, (uint8_t *)label, strlen(label) + 1); // A + Y
-        xmbedtls_md_hmac_update(&sha1, data, data_len);                      // B
-        xmbedtls_md_hmac_update(&sha1, &i, 1);                               // X
-        xmbedtls_md_hmac_finish(&sha1, hmac);
+        xpsa_mac_sign_setup(&op, key_id, PSA_ALG_HMAC(PSA_ALG_SHA_1));
+        xpsa_mac_update(&op, (uint8_t *)label, strlen(label) + 1); // A + Y
+        xpsa_mac_update(&op, data, data_len);                      // B
+        xpsa_mac_update(&op, &i, 1);                               // X
+        xpsa_mac_sign_finish(&op, hmac, sizeof(hmac), (size_t[1]){ });
         memcpy(result + i * 20, hmac, MIN(20, result_size - i * 20));
     }
-    mbedtls_md_free(&sha1);
+    xpsa_destroy_key(key_id);
 }
 
 void ieee80211_generate_nonce(const uint8_t eui64[8], uint8_t nonce_out[32])
@@ -122,17 +122,17 @@ void ieee80211_derive_pmkid(const uint8_t pmk[32], const uint8_t auth_eui64[8], 
                             uint8_t pmkid[16])
 {
     static const char *label = "PMK Name";
-    mbedtls_md_context_t md;
+    psa_mac_operation_t op = PSA_MAC_OPERATION_INIT;
+    mbedtls_svc_key_id_t key_id;
     uint8_t hmac[20];
 
-    mbedtls_md_init(&md);
-    xmbedtls_md_setup(&md, mbedtls_md_info_from_type(MBEDTLS_MD_SHA1), 1);
-    xmbedtls_md_hmac_starts(&md, pmk, 32);
-    xmbedtls_md_hmac_update(&md, (const uint8_t *)label, strlen(label));
-    xmbedtls_md_hmac_update(&md, auth_eui64, 8);
-    xmbedtls_md_hmac_update(&md, supp_eui64, 8);
-    xmbedtls_md_hmac_finish(&md, hmac);
-    mbedtls_md_free(&md);
+    key_id = psa_import_key_hmac(pmk, 32, PSA_ALG_SHA_1);
+    xpsa_mac_sign_setup(&op, key_id, PSA_ALG_HMAC(PSA_ALG_SHA_1));
+    xpsa_mac_update(&op, (const uint8_t *)label, strlen(label));
+    xpsa_mac_update(&op, auth_eui64, 8);
+    xpsa_mac_update(&op, supp_eui64, 8);
+    xpsa_mac_sign_finish(&op, hmac, sizeof(hmac), (size_t[1]){ });
+    xpsa_destroy_key(key_id);
     memcpy(pmkid, hmac, 16);
 }
 

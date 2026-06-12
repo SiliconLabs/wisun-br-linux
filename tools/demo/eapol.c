@@ -11,6 +11,7 @@
  *
  * [1]: https://www.silabs.com/about-us/legal/master-software-license-agreement
  */
+#include <psa/crypto.h>
 #include <arpa/inet.h>
 #include <sys/random.h>
 #include <getopt.h>
@@ -314,6 +315,8 @@ static void init(struct ctx *ctx, struct auth_cfg *auth_cfg, struct supp_cfg *su
             FATAL(1, "missing --auth-key");
         INFO("Using internal EAP-TLS authentication server");
     }
+
+    psa_crypto_init();
 
     supp_cfg->eui64 = supp_eui64;
     supp_init(&ctx->supp);

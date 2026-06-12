@@ -12,6 +12,7 @@
  * [1]: https://www.silabs.com/about-us/legal/master-software-license-agreement
  */
 #include <linux/capability.h>
+#include <psa/crypto.h>
 #include <netinet/in.h>
 #include <unistd.h>
 #include <signal.h>
@@ -632,6 +633,7 @@ int wsbr_main(int argc, char *argv[])
     parse_commandline(&ctxt->config, argc, argv, print_help_br);
     if (ctxt->config.color_output != -1)
         g_enable_color_traces = ctxt->config.color_output;
+    psa_crypto_init();
     check_mbedtls_features();
     if (ctxt->config.storage_delete) {
         INFO("deleting storage");

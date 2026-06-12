@@ -78,6 +78,7 @@ static void auth_key_add_kde_padding(struct pktbuf *buf)
 static void auth_key_message_set_mic(const uint8_t ptk[48], struct pktbuf *message)
 {
     struct eapol_key_frame *frame = (struct eapol_key_frame *)(pktbuf_head(message) + sizeof(struct eapol_hdr));
+    mbedtls_svc_key_id_t key_id;
     uint8_t hmac[20];
 
     /*
@@ -90,9 +91,12 @@ static void auth_key_message_set_mic(const uint8_t ptk[48], struct pktbuf *messa
      * MIC(KCK, EAPOL)
      */
     memset(frame->mic, 0, sizeof(frame->mic));
-    xmbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA1),
-                     ieee80211_kck(ptk), IEEE80211_AKM_1_KCK_LEN_BYTES,
-                     pktbuf_head(message), pktbuf_len(message), hmac);
+    key_id = psa_import_key_hmac(ieee80211_kck(ptk), IEEE80211_AKM_1_KCK_LEN_BYTES,
+                                 PSA_ALG_SHA_1);
+    xpsa_mac_compute(key_id, PSA_ALG_HMAC(PSA_ALG_SHA_1),
+                     pktbuf_head(message), pktbuf_len(message),
+                     hmac, sizeof(hmac), (size_t[1]){ });
+    xpsa_destroy_key(key_id);
 
     // Update MIC
     memcpy(frame->mic, hmac, sizeof(frame->mic));

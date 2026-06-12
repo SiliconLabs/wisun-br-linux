@@ -64,17 +64,18 @@ void ws_derive_ptkid(const uint8_t ptk[48], const uint8_t auth_eui64[8], const u
                      uint8_t ptkid[16])
 {
     static const char *label = "PTK Name";
-    mbedtls_md_context_t md;
+    psa_mac_operation_t op = PSA_MAC_OPERATION_INIT;
+    mbedtls_svc_key_id_t key_id;
     uint8_t hmac[20];
 
-    mbedtls_md_init(&md);
-    xmbedtls_md_setup(&md, mbedtls_md_info_from_type(MBEDTLS_MD_SHA1), 1);
-    xmbedtls_md_hmac_starts(&md, ptk, 48);
-    xmbedtls_md_hmac_update(&md, (const uint8_t *)label, strlen(label));
-    xmbedtls_md_hmac_update(&md, auth_eui64, 8);
-    xmbedtls_md_hmac_update(&md, supp_eui64, 8);
-    xmbedtls_md_hmac_finish(&md, hmac);
-    mbedtls_md_free(&md);
+    key_id = psa_import_key_hmac(ptk, 48, PSA_ALG_SHA_1);
+    xpsa_mac_sign_setup(&op, key_id, PSA_ALG_HMAC(PSA_ALG_SHA_1));
+    xpsa_mac_update(&op, (const uint8_t *)label, strlen(label));
+    xpsa_mac_update(&op, auth_eui64, 8);
+    xpsa_mac_update(&op, supp_eui64, 8);
+    xpsa_mac_sign_finish(&op, hmac, sizeof(hmac), (size_t[1]){ });
+    psa_destroy_key(key_id);
+
     memcpy(ptkid, hmac, 16);
 }
 
