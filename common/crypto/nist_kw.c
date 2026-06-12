@@ -17,11 +17,45 @@
  */
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <errno.h>
 #include <mbedtls/nist_kw.h>
 
+#include "common/mbedtls_extra.h"
+
 #include "nist_kw.h"
 
+#if MBEDTLS_VERSION_NUMBER >= 0x04000000
+int nist_kw_core(bool is_wrap, const uint8_t *key, size_t key_bits,
+                 const uint8_t *input, size_t input_size,
+                 uint8_t *output, size_t output_size)
+{
+    mbedtls_svc_key_id_t key_id = MBEDTLS_SVC_KEY_ID_INIT;
+    psa_key_attributes_t attrs = PSA_KEY_ATTRIBUTES_INIT;
+    size_t output_len = 0;
+    int ret;
+
+    BUG_ON(key_bits % 8 != 0);
+    psa_set_key_type(&attrs, PSA_KEY_TYPE_AES);
+    psa_set_key_algorithm(&attrs, PSA_ALG_ECB_NO_PADDING);
+    psa_set_key_usage_flags(&attrs, is_wrap ? PSA_KEY_USAGE_ENCRYPT :
+                                              PSA_KEY_USAGE_DECRYPT);
+    xpsa_import_key(&attrs, key, key_bits / 8, &key_id);
+
+    if (is_wrap)
+        ret = mbedtls_nist_kw_wrap(key_id, MBEDTLS_KW_MODE_KW, input, input_size,
+                                   output, output_size, &output_len);
+    else
+        ret = mbedtls_nist_kw_unwrap(key_id, MBEDTLS_KW_MODE_KW, input, input_size,
+                                     output, output_size, &output_len);
+    if (ret)
+        goto end;
+
+end:
+    xpsa_destroy_key(key_id);
+    return output_len ? : -EINVAL;
+}
+#else
 int nist_kw_core(bool is_wrap, const uint8_t *key, size_t key_bits,
                  const uint8_t *input, size_t input_size,
                  uint8_t *output, size_t output_size)
@@ -48,6 +82,7 @@ end:
     mbedtls_nist_kw_free(&ctx);
     return output_len ? : -EINVAL;
 }
+#endif
 
 int nist_kw_unwrap(const uint8_t *key, size_t key_bits,
                    const uint8_t *input, size_t input_size,
