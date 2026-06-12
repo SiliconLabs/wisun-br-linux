@@ -27,6 +27,7 @@
 #include "common/log.h"
 
 #include <mbedtls/build_info.h>
+#include <mbedtls/oid.h>
 #include <mbedtls/pem.h>
 #include <mbedtls/ssl.h>
 #include <psa/crypto.h>
@@ -39,6 +40,13 @@ static inline const mbedtls_pk_context *mbedtls_x509_crt_pk(const mbedtls_x509_c
     return &crt->MBEDTLS_PRIVATE(pk);
 #endif
 }
+
+#if MBEDTLS_VERSION_NUMBER < 0x03010000
+#undef MBEDTLS_OID_CMP
+#define MBEDTLS_OID_CMP(oid_str, oid_buf) \
+    (MBEDTLS_OID_SIZE(oid_str) != (oid_buf)->MBEDTLS_PRIVATE(len) || \
+     memcmp((oid_str), (oid_buf)->MBEDTLS_PRIVATE(p), (oid_buf)->MBEDTLS_PRIVATE(len)))
+#endif
 
 #if MBEDTLS_VERSION_NUMBER < 0x03020000
 static inline bool mbedtls_ssl_is_handshake_over(struct mbedtls_ssl_context *ssl_ctx) {

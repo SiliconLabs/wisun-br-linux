@@ -87,11 +87,7 @@ void tls_debug(void *ctx, int level, const char *file, int line, const char *str
 static int tls_validate_cert_ext(void *ctx, mbedtls_x509_crt const *crt, mbedtls_x509_buf const *oid,
                                               int critical, const unsigned char *p, const unsigned char *end)
 {
-    int ext_type = 0;
-    int ret;
-
-    ret = mbedtls_oid_get_x509_ext_type(oid, &ext_type);
-    if (!ret && ext_type == MBEDTLS_OID_X509_EXT_CERTIFICATE_POLICIES)
+    if (!MBEDTLS_OID_CMP(MBEDTLS_OID_CERTIFICATE_POLICIES, oid))
         return 0;
     return -1;
 }
