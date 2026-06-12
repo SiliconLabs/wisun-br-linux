@@ -27,9 +27,7 @@
 #include "common/log.h"
 
 #include <mbedtls/build_info.h>
-#include <mbedtls/md5.h>
 #include <mbedtls/pem.h>
-#include <mbedtls/sha256.h>
 #include <mbedtls/ssl.h>
 #include <psa/crypto.h>
 
@@ -80,13 +78,6 @@ static inline void mbedtls_ssl_conf_max_tls_version(mbedtls_ssl_config *conf,
              __func__, #func, tr_mbedtls_err(-ret)); \
 } while (0)
 
-#define xmbedtls_md5_starts(ctx)                                    XMBEDTLS(md5_starts, ctx)
-#define xmbedtls_md5_update(ctx, input, ilen)                       XMBEDTLS(md5_update, ctx, input, ilen)
-#define xmbedtls_md5_finish(ctx, output)                            XMBEDTLS(md5_finish, ctx, output)
-#define xmbedtls_sha256_starts(ctx, is224)                          XMBEDTLS(sha256_starts, ctx, is224)
-#define xmbedtls_sha256_update(ctx, input, ilen)                    XMBEDTLS(sha256_update, ctx, input, ilen)
-#define xmbedtls_sha256_finish(ctx, output)                         XMBEDTLS(sha256_finish, ctx, output)
-#define xmbedtls_sha256(input, ilen, output, is224)                 XMBEDTLS(sha256, input, ilen, output, is224)
 #define xmbedtls_entropy_add_source(ctx, f, p, threshold, strong)   XMBEDTLS(entropy_add_source, ctx, f, p, threshold, strong)
 
 #define XPSA(func, ...) do { \
@@ -97,6 +88,10 @@ static inline void mbedtls_ssl_conf_max_tls_version(mbedtls_ssl_config *conf,
              __func__, #func, ret); \
 } while (0)
 
+#define xpsa_hash_compute(alg, in, ilen, out, olen, retlen)        XPSA(hash_compute, alg, in, ilen, out, olen, retlen)
+#define xpsa_hash_setup(op, alg)                                   XPSA(hash_setup, op, alg)
+#define xpsa_hash_update(op, in, ilen)                             XPSA(hash_update, op, in, ilen)
+#define xpsa_hash_finish(op, out, olen, retlen)                    XPSA(hash_finish, op, out, olen, retlen)
 #define xpsa_import_key(attrs, key, klen, key_id)                  XPSA(import_key, attrs, key, klen, key_id)
 #define xpsa_destroy_key(key_id)                                   XPSA(destroy_key, key_id)
 #define xpsa_mac_sign_setup(op, key_id, alg)                       XPSA(mac_sign_setup, op, key_id, alg)

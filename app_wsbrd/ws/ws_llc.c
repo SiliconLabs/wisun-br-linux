@@ -950,7 +950,8 @@ static void ws_llc_gtkhash(const struct auth_ctx *auth, uint8_t gtkhash[][8],
         if (timer_stopped(&auth->gtks[i + offset].expiration_timer)) {
             memset(gtkhash[i], 0, 8);
         } else {
-            xmbedtls_sha256(auth->gtks[i + offset].key, 16, sha256, 0);
+            xpsa_hash_compute(PSA_ALG_SHA_256, auth->gtks[i + offset].key, 16,
+                              sha256, sizeof(sha256), (size_t[1]){ });
             memcpy(gtkhash[i], sha256 + 24, 8);
         }
     }

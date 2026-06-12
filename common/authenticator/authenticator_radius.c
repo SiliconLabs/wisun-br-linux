@@ -178,19 +178,17 @@ static int radius_verify_resp_auth(const struct auth_ctx *auth,
                                    const struct auth_supp_ctx *supp,
                                    const void *buf, size_t buf_len)
 {
+    psa_hash_operation_t op = PSA_HASH_OPERATION_INIT;
     const struct radius_hdr *hdr = buf;
-    mbedtls_md5_context md5;
     uint8_t resp_auth[16];
 
     BUG_ON(buf_len < sizeof(struct radius_hdr));
-    mbedtls_md5_init(&md5);
-    xmbedtls_md5_starts(&md5);
-    xmbedtls_md5_update(&md5, buf, offsetof(struct radius_hdr, auth));
-    xmbedtls_md5_update(&md5, supp->radius.auth, 16);
-    xmbedtls_md5_update(&md5, (const uint8_t *)buf + sizeof(*hdr), buf_len - sizeof(*hdr));
-    xmbedtls_md5_update(&md5, (const uint8_t *)auth->cfg->radius_secret, strlen(auth->cfg->radius_secret));
-    xmbedtls_md5_finish(&md5, resp_auth);
-    mbedtls_md5_free(&md5);
+    xpsa_hash_setup(&op, PSA_ALG_MD5);
+    xpsa_hash_update(&op, buf, offsetof(struct radius_hdr, auth));
+    xpsa_hash_update(&op, supp->radius.auth, 16);
+    xpsa_hash_update(&op, (const uint8_t *)buf + sizeof(*hdr), buf_len - sizeof(*hdr));
+    xpsa_hash_update(&op, (const uint8_t *)auth->cfg->radius_secret, strlen(auth->cfg->radius_secret));
+    xpsa_hash_finish(&op, resp_auth, sizeof(resp_auth), (size_t[1]){ });
     return !memcmp(hdr->auth, resp_auth, 16) ? 0 : -EINVAL;
 }
 
@@ -232,34 +230,31 @@ static int radius_read_state(struct auth_supp_ctx *supp, const void *buf, size_t
 static void radius_ms_mppe_key_decrypt(void *restrict out, const void *restrict in, size_t len,
                                        const char *secret, const uint8_t auth[16], const uint8_t salt[2])
 {
-    mbedtls_md5_context md5;
+    psa_hash_operation_t op = PSA_HASH_OPERATION_INIT;
     const uint8_t *in8 = in;
     uint8_t *out8 = out;
     uint8_t b[16];
 
     BUG_ON(len % 16);
-    mbedtls_md5_init(&md5);
 
     for (int i = len / 16 - 1; i > 0; i--) {
-        xmbedtls_md5_starts(&md5);
-        xmbedtls_md5_update(&md5, (const uint8_t *)secret, strlen(secret));
-        xmbedtls_md5_update(&md5, in8 + 16 * (i - 1), 16);
-        xmbedtls_md5_finish(&md5, b);
+        xpsa_hash_setup(&op, PSA_ALG_MD5);
+        xpsa_hash_update(&op, (const uint8_t *)secret, strlen(secret));
+        xpsa_hash_update(&op, in8 + 16 * (i - 1), 16);
+        xpsa_hash_finish(&op, b, sizeof(b), (size_t[1]){ });
 
         for (int j = 0; j < 16; j++)
             out8[16 * i + j] = in8[16 * i + j] ^ b[j];
     }
 
-    xmbedtls_md5_starts(&md5);
-    xmbedtls_md5_update(&md5, (const uint8_t *)secret, strlen(secret));
-    xmbedtls_md5_update(&md5, auth, 16);
-    xmbedtls_md5_update(&md5, salt, 2);
-    xmbedtls_md5_finish(&md5, b);
+    xpsa_hash_setup(&op, PSA_ALG_MD5);
+    xpsa_hash_update(&op, (const uint8_t *)secret, strlen(secret));
+    xpsa_hash_update(&op, auth, 16);
+    xpsa_hash_update(&op, salt, 2);
+    xpsa_hash_finish(&op, b, sizeof(b), (size_t[1]){ });
 
     for (int j = 0; j < 16; j++)
         out8[j] = in8[j] ^ b[j];
-
-    mbedtls_md5_free(&md5);
 }
 
 // RFC 2548 2.4.3. MS-MPPE-Recv-Key

@@ -14,7 +14,6 @@
 #include <endian.h>
 #include <stddef.h>
 
-#include <mbedtls/sha256.h>
 #include <mbedtls/debug.h>
 
 #include "common/specs/ieee802159.h"
@@ -244,7 +243,8 @@ bool supp_gtkhash_mismatch(struct supp_ctx *supp, const uint8_t gtkhash[8], uint
     if (timer_stopped(&supp->gtks[gtkhash_index - 1].expiration_timer)) {
         mismatch = memzcmp(gtkhash, 8);
     } else {
-        xmbedtls_sha256(supp->gtks[gtkhash_index - 1].key, 16, hash, 0);
+        xpsa_hash_compute(PSA_ALG_SHA_256, supp->gtks[gtkhash_index - 1].key, 16,
+                          hash, sizeof(hash), (size_t[1]){ });
         mismatch = memcmp(hash + 24, gtkhash, 8);
     }
     if (mismatch)

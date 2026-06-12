@@ -44,15 +44,13 @@ void ws_gtk_clear(struct timer_group *group, struct ws_gtk *gtk)
 // GAK = Truncate-128(SHA-256(Network Name || L/GTK[X])
 void ws_generate_gak(const char *netname, const uint8_t gtk[16], uint8_t gak[16])
 {
-    mbedtls_sha256_context ctx;
+    psa_hash_operation_t op = PSA_HASH_OPERATION_INIT;
     uint8_t hash[32];
 
-    mbedtls_sha256_init(&ctx);
-    xmbedtls_sha256_starts(&ctx, 0);
-    xmbedtls_sha256_update(&ctx, (void *)netname, strlen(netname));
-    xmbedtls_sha256_update(&ctx, gtk, 16);
-    xmbedtls_sha256_finish(&ctx, hash);
-    mbedtls_sha256_free(&ctx);
+    xpsa_hash_setup(&op, PSA_ALG_SHA_256);
+    xpsa_hash_update(&op, (void *)netname, strlen(netname));
+    xpsa_hash_update(&op, gtk, 16);
+    xpsa_hash_finish(&op, hash, sizeof(hash), (size_t[1]){ });
     memcpy(gak, hash, 16);
 }
 
@@ -86,7 +84,8 @@ static void ws_gtk_counter_filename(const uint8_t gtk[16],
 {
     uint8_t hash[32];
 
-    xmbedtls_sha256(gtk, 16, hash, false);
+    xpsa_hash_compute(PSA_ALG_SHA_256, gtk, 16,
+                      hash, sizeof(hash), (size_t[1]){ });
     strcpy(filename, "counter-");
     str_bytes(hash + 24, 8, NULL, filename + strlen(filename),
               WS_GTK_COUNTER_FILENAME_LEN - strlen(filename), DELIM_COLON);
