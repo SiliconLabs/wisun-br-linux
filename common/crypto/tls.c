@@ -139,7 +139,7 @@ void tls_init(struct tls_ctx *tls, int endpoint, const struct tls_cfg *cfg)
      */
     static const mbedtls_x509_crt_profile certificate_profile = {
         .allowed_mds    = MBEDTLS_X509_ID_FLAG(MBEDTLS_MD_SHA256),
-        .allowed_pks    = MBEDTLS_X509_ID_FLAG(MBEDTLS_PK_ECDSA) | MBEDTLS_X509_ID_FLAG(MBEDTLS_PK_ECKEY),
+        .allowed_pks    = 0xffffffff,
         .allowed_curves = MBEDTLS_X509_ID_FLAG(MBEDTLS_ECP_DP_SECP256R1),
         .rsa_min_bitlen = 0,
     };
