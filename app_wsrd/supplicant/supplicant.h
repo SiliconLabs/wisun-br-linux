@@ -34,8 +34,6 @@
  * RFC 5246:      TLS (1.2)
  */
 
-#include <mbedtls/ctr_drbg.h>
-#include <mbedtls/entropy.h>
 #include <mbedtls/ssl.h>
 
 #include <netinet/in.h>

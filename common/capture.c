@@ -11,6 +11,7 @@
  *
  * [1]: https://www.silabs.com/about-us/legal/master-software-license-agreement
  */
+#include <mbedtls/version.h>
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/random.h>
@@ -248,6 +249,8 @@ ssize_t xgetrandom(void *buf, size_t buf_len, unsigned int flags)
         return getrandom(buf, buf_len, flags);
 
     if (!init) {
+        if (mbedtls_version_get_number() >= 0x04000000)
+            FATAL(1, "--capture requires MbedTLS < 4.0");
         srand(0);
         init = true;
     }

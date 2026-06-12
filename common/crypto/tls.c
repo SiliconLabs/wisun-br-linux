@@ -11,6 +11,11 @@
  *
  * [1]: https://www.silabs.com/about-us/legal/master-software-license-agreement
  */
+#include <mbedtls/build_info.h>
+#if MBEDTLS_VERSION_NUMBER < 0x04000000
+#include <mbedtls/entropy.h>
+#include <mbedtls/ctr_drbg.h>
+#endif
 #include <mbedtls/debug.h>
 #include <mbedtls/oid.h>
 
@@ -123,12 +128,14 @@ int tls_load_pem(struct mbedtls_x509_crt *cert, const uint8_t *buf, size_t buf_l
     return loaded_certs;
 }
 
+#if MBEDTLS_VERSION_NUMBER < 0x04000000
 static int tls_rand(void *ctx, unsigned char *output, size_t len, size_t *olen)
 {
     rand_get_n_bytes_random(output, len);
     *olen = len;
     return 0;
 }
+#endif
 
 void tls_init(struct tls_ctx *tls, int endpoint, const struct tls_cfg *cfg)
 {
@@ -183,24 +190,33 @@ void tls_init(struct tls_ctx *tls, int endpoint, const struct tls_cfg *cfg)
         MBEDTLS_TLS1_3_SIG_NONE,
     };
 #endif
+#if MBEDTLS_VERSION_NUMBER < 0x04000000
+    static mbedtls_ctr_drbg_context ctr_drbg;
+    static mbedtls_entropy_context entropy;
+#endif
     int ret;
 
     FATAL_ON(!cfg->key.iov_base, 1, "missing \"key\" parameter");
     FATAL_ON(!cfg->cert.iov_base, 1, "missing \"certificate\" parameter");
     FATAL_ON(!cfg->ca_cert.iov_base, 1, "missing \"authority\" parameter");
 
-    mbedtls_entropy_init(&tls->entropy);
+#if MBEDTLS_VERSION_NUMBER < 0x04000000
+    mbedtls_entropy_init(&entropy);
     /*
      * The default MbedTLS entropy source uses syscall(SYS_getrandom, ...),
      * which is difficult to stub for fuzzing or simulation. Replace with
      * xgetrandom().
      */
-    tls->entropy.MBEDTLS_PRIVATE(source_count) = 0;
-    xmbedtls_entropy_add_source(&tls->entropy, tls_rand, NULL, 0,
-                                MBEDTLS_ENTROPY_SOURCE_STRONG);
-    mbedtls_ctr_drbg_init(&tls->ctr_drbg);
-    ret = mbedtls_ctr_drbg_seed(&tls->ctr_drbg , mbedtls_entropy_func, &tls->entropy, NULL, 0);
-    BUG_ON(ret);
+    entropy.MBEDTLS_PRIVATE(source_count) = 0;
+    ret = mbedtls_entropy_add_source(&entropy, tls_rand, NULL, 0,
+                                     MBEDTLS_ENTROPY_SOURCE_STRONG);
+    FATAL_ON(ret, 2, "mbedtls_ctr_drbg_seed: %s", tr_mbedtls_err(ret));
+
+    mbedtls_ctr_drbg_init(&ctr_drbg);
+    ret = mbedtls_ctr_drbg_seed(&ctr_drbg , mbedtls_entropy_func,
+                                &entropy, NULL, 0);
+    FATAL_ON(ret, 2, "mbedtls_ctr_drbg_seed: %s", tr_mbedtls_err(ret));
+#endif
 
     mbedtls_x509_crt_init(&tls->ca_cert);
     mbedtls_x509_crt_init(&tls->cert);
@@ -209,17 +225,26 @@ void tls_init(struct tls_ctx *tls, int endpoint, const struct tls_cfg *cfg)
     FATAL_ON(!ret, 1, "%s: tls_load_pem: CA certificate not found", __func__);
     ret = tls_load_pem(&tls->cert, cfg->cert.iov_base, cfg->cert.iov_len);
     FATAL_ON(!ret, 1, "%s: tls_load_pem: own certificate not found", __func__);
-    ret = mbedtls_pk_parse_key(&tls->key, cfg->key.iov_base, cfg->key.iov_len, NULL, 0,
-                               mbedtls_ctr_drbg_random, &tls->ctr_drbg);
-    FATAL_ON(ret, 1, "mbedtls_pk_parse_key: cannot parse private key");
-    ret = mbedtls_pk_check_pair(mbedtls_x509_crt_pk(&tls->cert), &tls->key,
-                                mbedtls_ctr_drbg_random, &tls->ctr_drbg);
+#if MBEDTLS_VERSION_NUMBER >= 0x04000000
+    ret = mbedtls_pk_parse_key(&tls->key, cfg->key.iov_base, cfg->key.iov_len, NULL, 0);
+    FATAL_ON(ret, 1, "mbedtls_pk_parse_key: %s", tr_mbedtls_err(ret));
+    ret = mbedtls_pk_check_pair(mbedtls_x509_crt_pk(&tls->cert), &tls->key);
     FATAL_ON(ret < 0, 1, "certificate/key mismatch");
+#else
+    ret = mbedtls_pk_parse_key(&tls->key, cfg->key.iov_base, cfg->key.iov_len, NULL, 0,
+                               mbedtls_ctr_drbg_random, &ctr_drbg);
+    FATAL_ON(ret, 1, "mbedtls_pk_parse_key: %s", tr_mbedtls_err(ret));
+    ret = mbedtls_pk_check_pair(mbedtls_x509_crt_pk(&tls->cert), &tls->key,
+                                mbedtls_ctr_drbg_random, &ctr_drbg);
+    FATAL_ON(ret < 0, 1, "certificate/key mismatch");
+#endif
 
     mbedtls_ssl_config_init(&tls->ssl_config);
     ret = mbedtls_ssl_config_defaults(&tls->ssl_config, endpoint, MBEDTLS_SSL_TRANSPORT_STREAM, MBEDTLS_SSL_PRESET_DEFAULT);
     BUG_ON(ret);
-    mbedtls_ssl_conf_rng(&tls->ssl_config, mbedtls_ctr_drbg_random, &tls->ctr_drbg);
+#if MBEDTLS_VERSION_NUMBER < 0x04000000
+    mbedtls_ssl_conf_rng(&tls->ssl_config, mbedtls_ctr_drbg_random, &ctr_drbg);
+#endif
     ret = mbedtls_ssl_conf_own_cert(&tls->ssl_config, &tls->cert, &tls->key);
     BUG_ON(ret);
     mbedtls_ssl_conf_cert_profile(&tls->ssl_config, &certificate_profile);

@@ -16,8 +16,6 @@
 
 #include <sys/uio.h>
 
-#include <mbedtls/ctr_drbg.h>
-#include <mbedtls/entropy.h>
 #include <mbedtls/ssl.h>
 
 #include "common/config.h"
@@ -31,8 +29,6 @@ struct tls_client_ctx {
 
 struct tls_ctx {
     struct mbedtls_ssl_config  ssl_config;
-    struct mbedtls_entropy_context  entropy;
-    struct mbedtls_ctr_drbg_context ctr_drbg;
     struct mbedtls_x509_crt   ca_cert;
     struct mbedtls_x509_crt   cert;
     struct mbedtls_pk_context key;

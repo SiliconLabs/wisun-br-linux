@@ -78,16 +78,6 @@ static inline void mbedtls_ssl_conf_max_tls_version(mbedtls_ssl_config *conf,
 }
 #endif // MBEDTLS_VERSION_NUMBER < 0x03020000
 
-#define XMBEDTLS(func, ...) do {                     \
-    int ret;                                         \
-                                                     \
-    ret = mbedtls_##func(__VA_ARGS__);               \
-    FATAL_ON(ret < 0, 2, "%s: mbedtls_%s: %s",       \
-             __func__, #func, tr_mbedtls_err(-ret)); \
-} while (0)
-
-#define xmbedtls_entropy_add_source(ctx, f, p, threshold, strong)   XMBEDTLS(entropy_add_source, ctx, f, p, threshold, strong)
-
 #define XPSA(func, ...) do { \
     psa_status_t ret; \
     \
