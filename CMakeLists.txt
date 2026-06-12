@@ -99,10 +99,14 @@ endif()
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads)
 
-find_package(MbedTLS 3.0 REQUIRED)
+find_package(MbedTLS REQUIRED)
+if(MbedTLS_VERSION VERSION_LESS 3 OR
+   MbedTLS_VERSION VERSION_GREATER_EQUAL 5)
+   message(FATAL_ERROR "Unsupported MbedTLS ${MbedTLS_VERSION}")
+endif()
 
 # Check if MbedTLS has been compiled with -fPIC
-set(CMAKE_REQUIRED_LIBRARIES MbedTLS::mbedtls MbedTLS::mbedcrypto MbedTLS::mbedx509)
+set(CMAKE_REQUIRED_LIBRARIES MbedTLS::mbedtls)
 set(CMAKE_REQUIRED_LINK_OPTIONS ${CMAKE_SHARED_LIBRARY_CREATE_C_FLAGS})
 set(CMAKE_REQUIRED_QUIET True)
 check_symbol_exists(mbedtls_ssl_session_init mbedtls/ssl.h MBEDTLS_COMPILED_WITH_PIC)
@@ -110,7 +114,7 @@ unset(CMAKE_REQUIRED_QUIET)
 unset(CMAKE_REQUIRED_LINK_OPTIONS)
 unset(CMAKE_REQUIRED_LIBRARIES)
 if(MBEDTLS_COMPILED_WITH_PIC)
-    set_target_properties(MbedTLS::mbedtls MbedTLS::mbedcrypto MbedTLS::mbedx509 PROPERTIES POSITION_INDEPENDENT_CODE True)
+    set_target_properties(MbedTLS::mbedtls PROPERTIES POSITION_INDEPENDENT_CODE True)
 endif()
 
 find_package(PkgConfig REQUIRED)
@@ -261,7 +265,7 @@ target_include_directories(libwsbrd PRIVATE
 # target_compile_definitions(libwsbrd PRIVATE EXTRA_DEBUG_INFO)
 target_link_options(libwsbrd PUBLIC -Wl,--wrap=time) # Required by common/capture.c
 target_link_libraries(libwsbrd PRIVATE PkgConfig::LIBNL_ROUTE)
-target_link_libraries(libwsbrd PRIVATE MbedTLS::mbedtls MbedTLS::mbedcrypto MbedTLS::mbedx509)
+target_link_libraries(libwsbrd PRIVATE MbedTLS::mbedtls)
 target_compile_definitions(libwsbrd PUBLIC HAVE_MBEDTLS)
 if(LIBCAP_FOUND)
     target_compile_definitions(libwsbrd PRIVATE HAVE_LIBCAP)

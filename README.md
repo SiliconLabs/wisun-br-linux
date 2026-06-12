@@ -54,7 +54,7 @@ On Debian and its derivatives, install the necessary dependencies with:
         libsystemd-dev libmbedtls-dev cmake ninja-build pkg-config lrzsz
 
 > [!NOTE]
-> MbedTLS version 3 is required, which is packaged by Debian stable since
+> MbedTLS version 3 or 4 is required. v3.6 is packaged by Debian stable since
 > [version 13][trixie] (released on Aug 9th 2025). If your distribution does
 > not provide a compatible package, consider building from [source][mbedtls].
 
