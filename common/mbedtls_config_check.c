@@ -50,10 +50,10 @@ void check_mbedtls_features()
     for (i = 0; i < ARRAY_SIZE(features); i++)
         if (mbedtls_version_check_feature(features[i]))
             FATAL(1, "MbedTLS is not compiled with %s", features[i]);
-    if (mbedtls_version_get_number() < 3000000)
+    if (mbedtls_version_get_number() < 0x03000000)
         if (mbedtls_version_check_feature("MBEDTLS_X509_CHECK_EXTENDED_KEY_USAGE"))
             FATAL(1, "MbedTLS is not compiled with %s", "MBEDTLS_X509_CHECK_EXTENDED_KEY_USAGE");
-    if (mbedtls_version_get_number() < 3010000)
+    if (mbedtls_version_get_number() < 0x03010000)
         if (mbedtls_version_check_feature("MBEDTLS_SSL_EXPORT_KEYS"))
             FATAL(1, "MbedTLS is not compiled with %s", "MBEDTLS_SSL_EXPORT_KEYS");
     if (!mbedtls_ssl_get_ciphersuite_id("TLS-ECDHE-ECDSA-WITH-AES-128-CCM-8"))
