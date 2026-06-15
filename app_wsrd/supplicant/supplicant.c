@@ -234,7 +234,7 @@ void supp_revoke_gtk(struct supp_ctx *supp, uint8_t slot)
 
 bool supp_gtkhash_mismatch(struct supp_ctx *supp, const uint8_t gtkhash[8], uint8_t gtkhash_index)
 {
-    uint8_t hash[32] = { };
+    uint8_t hash[PSA_HASH_LENGTH(PSA_ALG_SHA_256)] = { };
     bool mismatch;
 
     if (!supp->running)

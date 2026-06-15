@@ -944,7 +944,7 @@ void ws_llc_mac_indication_cb(struct net_if *net_if, struct mcps_data_ind *data,
 static void ws_llc_gtkhash(const struct auth_ctx *auth, uint8_t gtkhash[][8],
                            int offset, int count)
 {
-    uint8_t sha256[32];
+    uint8_t sha256[PSA_HASH_LENGTH(PSA_ALG_SHA_256)];
 
     for (int i = 0; i < count; i++) {
         if (timer_stopped(&auth->gtks[i + offset].expiration_timer)) {

@@ -45,7 +45,7 @@ void ws_gtk_clear(struct timer_group *group, struct ws_gtk *gtk)
 void ws_generate_gak(const char *netname, const uint8_t gtk[16], uint8_t gak[16])
 {
     psa_hash_operation_t op = PSA_HASH_OPERATION_INIT;
-    uint8_t hash[32];
+    uint8_t hash[PSA_HASH_LENGTH(PSA_ALG_SHA_256)];
 
     xpsa_hash_setup(&op, PSA_ALG_SHA_256);
     xpsa_hash_update(&op, (void *)netname, strlen(netname));
@@ -63,8 +63,8 @@ void ws_derive_ptkid(const uint8_t ptk[48], const uint8_t auth_eui64[8], const u
 {
     static const char *label = "PTK Name";
     psa_mac_operation_t op = PSA_MAC_OPERATION_INIT;
+    uint8_t hmac[PSA_HASH_LENGTH(PSA_ALG_SHA_1)];
     mbedtls_svc_key_id_t key_id;
-    uint8_t hmac[20];
 
     key_id = psa_import_key_hmac(ptk, 48, PSA_ALG_SHA_1);
     xpsa_mac_sign_setup(&op, key_id, PSA_ALG_HMAC(PSA_ALG_SHA_1));
@@ -82,7 +82,7 @@ void ws_derive_ptkid(const uint8_t ptk[48], const uint8_t auth_eui64[8], const u
 static void ws_gtk_counter_filename(const uint8_t gtk[16],
                                     char filename[WS_GTK_COUNTER_FILENAME_LEN])
 {
-    uint8_t hash[32];
+    uint8_t hash[PSA_HASH_LENGTH(PSA_ALG_SHA_256)];
 
     xpsa_hash_compute(PSA_ALG_SHA_256, gtk, 16,
                       hash, sizeof(hash), (size_t[1]){ });

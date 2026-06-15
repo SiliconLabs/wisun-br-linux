@@ -50,10 +50,10 @@ static void supp_key_update_failure_timer(struct supp_ctx *supp)
 
 static void supp_key_message_send(struct supp_ctx *supp, struct eapol_key_frame *response)
 {
+    uint8_t hmac[PSA_HASH_LENGTH(PSA_ALG_SHA_1)];
     mbedtls_svc_key_id_t key_id;
     struct pktbuf buf = { };
     const uint8_t *ptk;
-    uint8_t hmac[20];
     uint8_t kmp_id;
 
     /*

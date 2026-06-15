@@ -38,9 +38,9 @@ bool ieee80211_is_mic_valid(const uint8_t ptk[48], const struct eapol_key_frame 
         .packet_type        = EAPOL_PACKET_TYPE_KEY,
         .packet_body_length = htobe16(sizeof(*frame) + data_len),
     };
+    uint8_t hmac[PSA_HASH_LENGTH(PSA_ALG_SHA_1)] = { };
     psa_mac_operation_t op = PSA_MAC_OPERATION_INIT;
     mbedtls_svc_key_id_t key_id;
-    uint8_t hmac[20] = { };
 
     key_id = psa_import_key_hmac(ieee80211_kck(ptk), IEEE80211_AKM_1_KCK_LEN_BYTES, PSA_ALG_SHA_1);
     xpsa_mac_sign_setup(&op, key_id, PSA_ALG_HMAC(PSA_ALG_SHA_1));
@@ -62,8 +62,8 @@ void ieee80211_prf(const uint8_t *key, size_t key_len, const char *label,
     // Original algorithm works on block of 160 bits. This implementation refers
     // to 20 bytes instead.
     psa_mac_operation_t op = PSA_MAC_OPERATION_INIT;
+    uint8_t hmac[PSA_HASH_LENGTH(PSA_ALG_SHA_1)];
     mbedtls_svc_key_id_t key_id;
-    uint8_t hmac[20];
 
     key_id = psa_import_key_hmac(key, key_len, PSA_ALG_SHA_1);
     for (uint8_t i = 0; i < divup(result_size, 20); i++) {
@@ -123,8 +123,8 @@ void ieee80211_derive_pmkid(const uint8_t pmk[32], const uint8_t auth_eui64[8], 
 {
     static const char *label = "PMK Name";
     psa_mac_operation_t op = PSA_MAC_OPERATION_INIT;
+    uint8_t hmac[PSA_HASH_LENGTH(PSA_ALG_SHA_1)];
     mbedtls_svc_key_id_t key_id;
-    uint8_t hmac[20];
 
     key_id = psa_import_key_hmac(pmk, 32, PSA_ALG_SHA_1);
     xpsa_mac_sign_setup(&op, key_id, PSA_ALG_HMAC(PSA_ALG_SHA_1));

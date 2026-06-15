@@ -78,8 +78,8 @@ static void auth_key_add_kde_padding(struct pktbuf *buf)
 static void auth_key_message_set_mic(const uint8_t ptk[48], struct pktbuf *message)
 {
     struct eapol_key_frame *frame = (struct eapol_key_frame *)(pktbuf_head(message) + sizeof(struct eapol_hdr));
+    uint8_t hmac[PSA_HASH_LENGTH(PSA_ALG_SHA_1)];
     mbedtls_svc_key_id_t key_id;
-    uint8_t hmac[20];
 
     /*
      *   IEEE 802.11-2020, 12.7.2 EAPOL-Key frames
