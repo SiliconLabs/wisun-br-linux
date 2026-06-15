@@ -15,6 +15,7 @@
 
 #include "common/ws/ws_neigh.h"
 #include "common/ws/ws_types.h"
+#include "common/log.h"
 
 #include "ws_mode_switch.h"
 
@@ -23,6 +24,7 @@ int ws_mode_switch_set(struct ws_phy_config *phy,
                        enum ws_mode_switch_mode mode,
                        uint8_t phy_mode_id)
 {
+    const char *tr_default = "";
     int i;
 
     switch (mode) {
@@ -60,6 +62,21 @@ int ws_mode_switch_set(struct ws_phy_config *phy,
         neigh->ms_mode = mode;
         neigh->ms_tx_count = 0;
         neigh->ms_retries_count = 0;
+    }
+
+    if (mode == WS_MODE_SWITCH_DEFAULT) {
+        tr_default = " (default)";
+        mode = phy->ms_mode;
+        phy_mode_id = phy->phy_mode_id_ms_tx;
+    }
+    if (mode == WS_MODE_SWITCH_DISABLED) {
+        TRACE(TR_NEIGH_15_4, "neigh-15.4 set %s mode switch none%s",
+              neigh ? tr_eui64(neigh->eui64.u8) : "default", tr_default);
+    } else {
+        TRACE(TR_NEIGH_15_4, "neigh-15.4 set %s mode switch %s phy=0x%02x%s",
+              neigh ? tr_eui64(neigh->eui64.u8) : "default",
+              mode == WS_MODE_SWITCH_PHY ? "phr" : "cmd",
+              phy_mode_id, tr_default);
     }
 
     return 0;
