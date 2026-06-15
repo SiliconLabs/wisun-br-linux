@@ -40,11 +40,19 @@ void check_mbedtls_features()
         "MBEDTLS_SSL_TLS_C",
         "MBEDTLS_SSL_SRV_C",
         "MBEDTLS_SSL_CLI_C",
-        "MBEDTLS_X509_CRL_PARSE_C",
+        /*
+         * In MbedTLS 4.x, some configuration options have been moved to PSA
+         * crypto and are consequently no longer exposed through
+         * mbedtls_version_check_features(). Thus they can only be checked at
+         * compile time.
+         */
+#if MBEDTLS_VERSION_NUMBER < 0x04000000
+        "MBEDTLS_X509_CRL_PARSE_C", // See: https://github.com/Mbed-TLS/mbedtls/pull/10776
         "MBEDTLS_PEM_PARSE_C",
         "MBEDTLS_NIST_KW_C",
         "MBEDTLS_CTR_DRBG_C",
         "MBEDTLS_ECP_DP_SECP256R1_ENABLED",
+#endif
     };
     int i;
 
