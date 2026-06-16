@@ -178,7 +178,9 @@ void ws_if_recv_ind(struct rcp *rcp, const struct rcp_rx_ind *hif_ind)
     struct ws_ctx *ws = container_of(rcp, struct ws_ctx, rcp);
     struct ws_ind ind = { .hif = hif_ind };
     struct iobuf_read ie_payload;
+    struct ws_lutt_ie ie_lutt;
     struct ws_utt_ie ie_utt;
+    bool has_lutt, has_utt;
     struct ws_bt_ie ie_bt;
     struct ws_fc_ie ie_fc;
     uint16_t pan_version;
@@ -188,9 +190,16 @@ void ws_if_recv_ind(struct rcp *rcp, const struct rcp_rx_ind *hif_ind)
                                  &ind.hdr, &ind.ie_hdr, &ie_payload);
     if (ret < 0)
         return;
-    if (!ws_wh_sl_utt_read(ind.ie_hdr.data, ind.ie_hdr.data_size, &ie_utt) &&
-        !ws_wh_utt_read(ind.ie_hdr.data, ind.ie_hdr.data_size, &ie_utt)) {
-        TRACE(TR_DROP, "drop %-9s: missing UTT-IE", "15.4");
+
+    has_utt = ws_wh_sl_utt_read(ind.ie_hdr.data, ind.ie_hdr.data_size, &ie_utt) ||
+              ws_wh_utt_read(ind.ie_hdr.data, ind.ie_hdr.data_size, &ie_utt);
+    has_lutt = ws_wh_lutt_read(ind.ie_hdr.data, ind.ie_hdr.data_size, &ie_lutt);
+    if (!has_utt && !has_lutt) {
+        TRACE(TR_DROP, "drop %-9s: missing (L)UTT-IE", "15.4");
+        return;
+    }
+    if (has_lutt && ws->lfn_version < 0) {
+        TRACE(TR_DROP, "drop %-9s: LFN support disabled", "15.4");
         return;
     }
 
@@ -208,9 +217,16 @@ void ws_if_recv_ind(struct rcp *rcp, const struct rcp_rx_ind *hif_ind)
                                IEEE802154_IE_ID_MPX, &ind.ie_mpx);
 
     ind.neigh = ws_neigh_get(&ws->neigh_table, &ind.hdr.src);
+    if (ind.neigh && ((ind.neigh->node_role == WS_NR_ROLE_LFN && has_utt) ||
+                      (ind.neigh->node_role != WS_NR_ROLE_LFN && has_lutt))) {
+        WARN("node role change");
+        ws_neigh_del(&ws->neigh_table, &ind.neigh->eui64);
+        ind.neigh = NULL;
+    }
     if (!ind.neigh)
         ind.neigh = ws_neigh_add(&ws->neigh_table, &ind.hdr.src,
-                                 WS_NR_ROLE_ROUTER, ws->phy.tx_power_dbm);
+                                 has_utt ? WS_NR_ROLE_ROUTER : WS_NR_ROLE_LFN,
+                                 ws->phy.tx_power_dbm);
     else
         ws_neigh_refresh(&ws->neigh_table, ind.neigh, ind.neigh->lifetime_s);
 
@@ -232,8 +248,15 @@ void ws_if_recv_ind(struct rcp *rcp, const struct rcp_rx_ind *hif_ind)
         ind.neigh->frame_counter_min[ind.hdr.key_index - 1] = add32sat(ind.hdr.frame_counter, 1);
     }
 
-    ws_neigh_ut_update(&ind.neigh->fhss, ie_utt.ufsi,
-                       ind.hif->timestamp_us, &ind.hdr.src);
+    if (has_utt)
+        ws_neigh_ut_update(&ind.neigh->fhss, ie_utt.ufsi,
+                           ind.hif->timestamp_us, &ind.hdr.src);
+    else
+        ws_neigh_lut_update(&ind.neigh->fhss,
+                            ie_lutt.slot_number,
+                            ie_lutt.interval_offset,
+                            ind.hif->timestamp_us);
+
     if (ws_wh_bt_read(ind.ie_hdr.data, ind.ie_hdr.data_size, &ie_bt))
         ws_neigh_bt_update(&ind.neigh->fhss, ie_bt.broadcast_slot_number,
                            ie_bt.broadcast_interval_offset, ind.hif->timestamp_us);
@@ -250,7 +273,7 @@ void ws_if_recv_ind(struct rcp *rcp, const struct rcp_rx_ind *hif_ind)
     }
 
     ws_wp_nested_panver_read(ind.ie_wp.data, ind.ie_wp.data_size, &pan_version);
-    ws_print_ind(&ind, ie_utt.message_type, pan_version);
+    ws_print_ind(&ind, has_utt ? ie_utt.message_type : ie_lutt.message_type, pan_version);
     if (ws->on_recv_ind)
         ws->on_recv_ind(ws, &ind);
 }

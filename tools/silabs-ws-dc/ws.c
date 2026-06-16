@@ -408,7 +408,10 @@ void ws_on_recv_ind(struct ws_ctx *ws, struct ws_ind *ind)
         return;
     }
 
-    BUG_ON(!ws_wh_utt_read(ind->ie_hdr.data, ind->ie_hdr.data_size, &ie_utt));
+    if (!ws_wh_utt_read(ind->ie_hdr.data, ind->ie_hdr.data_size, &ie_utt)) {
+        TRACE(TR_DROP, "drop %-9s: missing UTT-IE", "15.4");
+        return;
+    }
 
     switch (ie_utt.message_type) {
     case WS_FT_DATA:
