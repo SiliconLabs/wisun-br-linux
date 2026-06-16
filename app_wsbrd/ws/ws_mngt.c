@@ -402,6 +402,7 @@ void ws_mngt_lpas_analyze(struct ws_info *ws_info,
     struct ws_lnd_ie ie_lnd;
     struct ws_lcp_ie ie_lcp;
     struct ws_nr_ie ie_nr;
+    int sensitivity_dbm;
     bool add_neighbor;
 
     if (!timer_stopped(&ws_info->mngt.lpa_timer)) {
@@ -444,7 +445,8 @@ void ws_mngt_lpas_analyze(struct ws_info *ws_info,
     // [...] an FFN MUST ignore the LPAS if [...]
     // The receive signal-level-above-sensitivity for the LPAS falls below the
     // LND-IE Response Threshold.
-    if (data->hif.rx_power_dbm < (DEVICE_MIN_SENS + ie_lnd.response_threshold)) {
+    sensitivity_dbm = ws_info->rcp->rail_config_list[ws_info->phy_config.rcp_rail_config_index].sensitivity_dbm;
+    if (data->hif.rx_power_dbm < sensitivity_dbm + ie_lnd.response_threshold) {
         TRACE(TR_DROP, "drop %-9s: RSL below LND-IE response threshold", tr_ws_frame(WS_FT_LPAS));
         return;
     }

@@ -24,8 +24,6 @@
 
 #include "ws_common.h"
 
-int DEVICE_MIN_SENS = -93;
-
 bool ws_common_is_valid_nr(uint8_t node_role)
 {
     switch (node_role) {
