@@ -12,15 +12,6 @@ jobs:
     runs-on: ${{ github.repository_owner == 'SiliconLabsInternal' && 'silabs-internal' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          # Necessary for git-describe used by version.sh
-          fetch-depth: 0
-          fetch-tags: true
-      # Forks do not copy upstream tags by default
-      - name: Update tags
-        run: |
-          git remote add upstream https://github.com/SiliconLabs/wisun-br-linux
-          git fetch upstream refs/tags/*:refs/tags/*
       - name: Install dependencies
         run: |
           sudo apt-get update -y

@@ -14,7 +14,7 @@
 SRC_DIR=$1
 VERSION_FILE=$2
 GIT_LABEL="$(git -C $SRC_DIR describe \
-                 --tags --dirty \
+                 --tags --dirty --always \
                  --match 'v[0-9]*' \
                  --match 'private/v[0-9]*' ||
              echo $(grep -E '^v[0-9]+' "$SRC_DIR/CHANGES.md" | head -1)-unknown)"
