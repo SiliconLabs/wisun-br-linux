@@ -396,9 +396,23 @@ void ws_check_gtkhash(struct wsrd *wsrd)
     for (uint8_t i = 0; i < WS_GTK_COUNT; i++) {
         if (!supp_gtkhash_mismatch(&wsrd->supp, wsrd->ws.gtkhash[i], i + 1))
             continue;
+        /*
+         *   Wi-SUN FAN 1.1v11 6.5.2.5.1 GTK Revocation (FFNs)
+         * The Border Router disseminates a new PC frame with the hash of the
+         * destroyed key set to 0. Upon receipt of this new PC frame, [...]
+         * FFNs will perform a 2-way handshake and given explicit indication
+         * that the GTK was destroyed.
+         *
+         * NOTE: In practice, implementations do not perform this handshake and
+         * instead chose to delete the GTK immediately without querying the
+         * authenticator. This can be considered less secure: PC frames are
+         * secured with a GTK whereas EAPoL key data is secured with a PTK
+         * which is less likely to leak. This quirk is partially caused by a
+         * lack of specification regarding the content of EAPoL key data when
+         * the authenticator has no new key to distribute.
+         */
         if (ws_gtk_installed(&wsrd->supp.gtks[i]))
             supp_revoke_gtk(&wsrd->supp, i);
-        // Skip Key-Request if the change is only a revoked/uninstalled key
         if (memzcmp(wsrd->ws.gtkhash[i], sizeof(wsrd->ws.gtkhash[i])))
             send_key_request = true;
     }
@@ -459,13 +473,6 @@ static void ws_pan_version_update(struct wsrd *wsrd, uint16_t new_pan_version, c
      * its possession does not match that reported by the Border Router, the
      * FFN MUST execute the security flow (described in section 6.5) to acquire
      * that GTK.
-     *
-     * Further clarification:
-     * Wi-SUN requires a handshake to update the GTKL and remove a key when it
-     * is revoked earlier than expected from the Lifetime KDE. Immediately
-     * deleting the key based on a GTKHASH change is dangerous because the GTK
-     * is more likely to leak than the PTK, and authenticator packets are
-     * secured using the PTK.
      *
      * NOTE: In "reconnect" state, on PC RX, a GTKHASH mismatch may occur.
      * However, in that state, we do not have any EAPOL target. Therefore,
