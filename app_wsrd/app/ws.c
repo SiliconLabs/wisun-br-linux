@@ -507,8 +507,10 @@ static void ws_recv_pc(struct wsrd *wsrd, struct ws_ind *ind)
         return;
     }
 
-    if (!ws_wh_bt_read(ind->ie_hdr.data, ind->ie_hdr.data_size, &ie_bt)) {
-        TRACE(TR_DROP, "drop %s: missing BT-IE", "15.4");
+    if (!ws_wh_bt_read(ind->ie_hdr.data, ind->ie_hdr.data_size, &ie_bt) ||
+        !ws_wp_nested_panver_read(ind->ie_wp.data, ind->ie_wp.data_size, &pan_version) ||
+        !ws_wp_nested_gtkhash_read(ind->ie_wp.data, ind->ie_wp.data_size, gtkhash)) {
+        TRACE(TR_DROP, "drop %-9s: missing IE", tr_ws_frame(WS_FT_PC));
         return;
     }
     if (!ws_ie_validate_us(&wsrd->ws.fhss, &ind->ie_wp, &ie_us))
@@ -516,15 +518,7 @@ static void ws_recv_pc(struct wsrd *wsrd, struct ws_ind *ind)
     if (!ws_ie_validate_bs(&wsrd->ws.fhss, &ind->ie_wp, &ie_bs))
         return;
 
-    // TODO: LFNVER-IE, LGTKHASH-IE, LBC-IE, FFN/PAN-Wide IEs
-    if (!ws_wp_nested_panver_read(ind->ie_wp.data, ind->ie_wp.data_size, &pan_version)) {
-        TRACE(TR_DROP, "drop %-9s: missing PANVER-IE", "15.4");
-        return;
-    }
-    if (!ws_wp_nested_gtkhash_read(ind->ie_wp.data, ind->ie_wp.data_size, gtkhash)) {
-        TRACE(TR_DROP, "drop %-9s: missing GTKHASH-IE", "15.4");
-        return;
-    }
+    // TODO: LFNVER-IE, LGTKHASH-IE, LBC-IE
 
     /*
      *   Wi-SUN FAN 1.1v09 6.3.4.6.3.1 Usage of Trickle Timers
