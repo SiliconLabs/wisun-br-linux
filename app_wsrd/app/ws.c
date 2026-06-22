@@ -494,7 +494,6 @@ static void ws_pan_version_update(struct wsrd *wsrd, uint16_t new_pan_version, c
 
 static void ws_recv_pc(struct wsrd *wsrd, struct ws_ind *ind)
 {
-    bool pan_version_update;
     struct ws_bt_ie ie_bt;
     struct ws_us_ie ie_us;
     struct ws_bs_ie ie_bs;
@@ -543,22 +542,21 @@ static void ws_recv_pc(struct wsrd *wsrd, struct ws_ind *ind)
     else
         trickle_consistent(&wsrd->pc_tkl);
 
-    pan_version_update = wsrd->ws.pan_version == -1 || seqno_cmp16(pan_version, wsrd->ws.pan_version) > 0;
-    if (pan_version_update)
-        ws_pan_version_update(wsrd, pan_version, gtkhash, ind, &ie_bs);
-
     ws_neigh_us_update(&wsrd->ws.fhss, &ind->neigh->fhss,
                        &ie_us.chan_plan, ie_us.dwell_interval);
-    ws_neigh_bs_update(&wsrd->ws.fhss, &ind->neigh->fhss, &ie_bs);
 
-    /*
-     * We only sync to the parent if the PAN version number is the latest. This
-     * helps to avoid a case where the parent sends us a PC with an outdated
-     * PAN version.
-     */
-    if (pan_version_update || (eui64_eq(&wsrd->eapol_target_eui64, &ind->neigh->eui64) &&
-                               !wsrd->fhss_bc_synced_to_target && seqno_cmp16(pan_version, wsrd->ws.pan_version) >= 0))
-        ws_sync_fhss_bc(wsrd, ind->neigh);
+    if (wsrd->ws.pan_version >= 0 && seqno_cmp16(pan_version, wsrd->ws.pan_version) <= 0) {
+        if (eui64_eq(&wsrd->eapol_target_eui64, &ind->neigh->eui64) &&
+            !wsrd->fhss_bc_synced_to_target && pan_version == wsrd->ws.pan_version)
+            ws_sync_fhss_bc(wsrd, ind->neigh);
+        TRACE(TR_DROP, "drop %-9s: panver=%u < cur=%u", tr_ws_frame(WS_FT_PC),
+              pan_version, wsrd->ws.pan_version);
+        return;
+    }
+
+    ws_pan_version_update(wsrd, pan_version, gtkhash, ind, &ie_bs);
+    ws_neigh_bs_update(&wsrd->ws.fhss, &ind->neigh->fhss, &ie_bs);
+    ws_sync_fhss_bc(wsrd, ind->neigh);
 }
 
 static void ws_recv_pcs(struct wsrd *wsrd, struct ws_ind *ind)
