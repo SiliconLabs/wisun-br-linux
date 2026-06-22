@@ -1002,12 +1002,12 @@ bool ws_wp_nested_pom_read(const uint8_t *data, uint16_t length, struct ws_pom_i
     return !ie_buf.err;
 }
 
-bool ws_wp_nested_lfnver_read(const uint8_t *data, uint16_t length, struct ws_lfnver_ie *ws_lfnver)
+bool ws_wp_nested_lfnver_read(const uint8_t *data, uint16_t length, uint16_t *lfnver)
 {
     struct iobuf_read ie_buf;
 
     ieee802154_ie_find_nested(data, length, WS_WPIE_LFNVER, &ie_buf, false);
-    ws_lfnver->lfn_version = iobuf_pop_le16(&ie_buf);
+    *lfnver = iobuf_pop_le16(&ie_buf);
     return !ie_buf.err;
 }
 

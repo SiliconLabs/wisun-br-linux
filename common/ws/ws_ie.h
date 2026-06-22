@@ -113,10 +113,6 @@ struct ws_fc_ie {
     uint8_t rx_flow_ctrl;
 };
 
-struct ws_lfnver_ie {
-    uint16_t lfn_version;
-};
-
 struct ws_lgtkhash_ie {
     unsigned active_lgtk_index: 2;
     uint8_t valid_hashs;
@@ -316,7 +312,7 @@ bool ws_wp_nested_gtkhash_read(const uint8_t *data, uint16_t length, uint8_t gtk
 /* Wi-SUN FAN 1.1 */
 bool ws_wp_nested_pom_read(const uint8_t *data, uint16_t length, struct ws_pom_ie *pom_ie);
 bool ws_wp_nested_lbats_read(const uint8_t *data, uint16_t length, struct ws_lbats_ie *lbats_ie);
-bool ws_wp_nested_lfnver_read(const uint8_t *data, uint16_t length, struct ws_lfnver_ie *ws_lfnver);
+bool ws_wp_nested_lfnver_read(const uint8_t *data, uint16_t length, uint16_t *lfnver);
 bool ws_wp_nested_lgtkhash_read(const uint8_t *data, uint16_t length, uint8_t lgtkhash[3][8], unsigned *active_lgtk_index);
 bool ws_wp_nested_lcp_read(const uint8_t *data, uint16_t length, uint8_t tag, struct ws_lcp_ie *ws_lcp_ie);
 struct ws_jm *ws_wp_nested_jm_get_metric(struct ws_jm_ie *jm, uint8_t metric_id);
