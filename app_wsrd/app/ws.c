@@ -428,13 +428,22 @@ void ws_set_pan_version(struct wsrd *wsrd, int pan_version)
     dbus_emit_change("PanVersion");
 }
 
+// Wi-SUN FAN 1.1v11 6.3.2.3.5.1 Frames for FFN-FFN Messaging
+struct ws_pc_ies {
+    struct ws_bt_ie bt;
+    struct ws_us_ie us;
+    struct ws_bs_ie bs;
+    uint16_t panver;
+    uint8_t gtkhash[WS_GTK_COUNT][8];
+};
+
 /*
  *   Wi-SUN FAN 1.1v09 6.3.4.6.3.2.5 FFN Join State 5: Operational
  * If an FFN receives a PAN Configuration indicating a PAN version number
  * (PANVER-IE) that is greater than (newer than) that already known to the FFN:
  */
-static void ws_pan_version_update(struct wsrd *wsrd, uint16_t new_pan_version, const uint8_t gtkhash[4][8],
-                                  const struct ws_ind *ind, const struct ws_bs_ie *ie_bs)
+static void ws_pan_version_update(struct wsrd *wsrd, const struct ws_ind *ind,
+                                  const struct ws_pc_ies *ies)
 {
     // Note: In reconnect state, the PAN ID is not set at this stage.
     if (wsrd->ws.pan_id == 0xffff)
@@ -443,7 +452,7 @@ static void ws_pan_version_update(struct wsrd *wsrd, uint16_t new_pan_version, c
      * 1. The FFN MUST record the new incoming PAN Version as the FFN’s new PAN
      * Version.
      */
-    ws_set_pan_version(wsrd, new_pan_version);
+    ws_set_pan_version(wsrd, ies->panver);
     // NOTE: A PAN version change means the BR is alive.
     ws_pan_timeout_update(wsrd);
     /*
@@ -451,7 +460,7 @@ static void ws_pan_version_update(struct wsrd *wsrd, uint16_t new_pan_version, c
      * A Router MUST report the GTK Hash values received with the latest
      * received PAN Version.
      */
-    memcpy(wsrd->ws.gtkhash, gtkhash, sizeof(wsrd->ws.gtkhash));
+    memcpy(wsrd->ws.gtkhash, ies->gtkhash, sizeof(wsrd->ws.gtkhash));
     /*
      *   Wi-SUN FAN 1.1v09 6.3.4.6.3 FFN Discovery / Join
      * A Border Router MUST increment PAN Version (PANVER-IE) and reset its PC
@@ -494,11 +503,7 @@ static void ws_pan_version_update(struct wsrd *wsrd, uint16_t new_pan_version, c
 
 static void ws_recv_pc(struct wsrd *wsrd, struct ws_ind *ind)
 {
-    struct ws_bt_ie ie_bt;
-    struct ws_us_ie ie_us;
-    struct ws_bs_ie ie_bs;
-    uint8_t gtkhash[4][8];
-    uint16_t pan_version;
+    struct ws_pc_ies ies;
 
     if (wsrd->ws.pan_id == 0xffff && wsrd->prev_pan_id == 0xffff) {
         TRACE(TR_DROP, "drop %s: PAN ID not yet configured", "15.4");
@@ -513,15 +518,15 @@ static void ws_recv_pc(struct wsrd *wsrd, struct ws_ind *ind)
         return;
     }
 
-    if (!ws_wh_bt_read(ind->ie_hdr.data, ind->ie_hdr.data_size, &ie_bt) ||
-        !ws_wp_nested_panver_read(ind->ie_wp.data, ind->ie_wp.data_size, &pan_version) ||
-        !ws_wp_nested_gtkhash_read(ind->ie_wp.data, ind->ie_wp.data_size, gtkhash)) {
+    if (!ws_wh_bt_read(ind->ie_hdr.data, ind->ie_hdr.data_size, &ies.bt) ||
+        !ws_wp_nested_panver_read(ind->ie_wp.data, ind->ie_wp.data_size, &ies.panver) ||
+        !ws_wp_nested_gtkhash_read(ind->ie_wp.data, ind->ie_wp.data_size, ies.gtkhash)) {
         TRACE(TR_DROP, "drop %-9s: missing IE", tr_ws_frame(WS_FT_PC));
         return;
     }
-    if (!ws_ie_validate_us(&wsrd->ws.fhss, &ind->ie_wp, &ie_us))
+    if (!ws_ie_validate_us(&wsrd->ws.fhss, &ind->ie_wp, &ies.us))
         return;
-    if (!ws_ie_validate_bs(&wsrd->ws.fhss, &ind->ie_wp, &ie_bs))
+    if (!ws_ie_validate_bs(&wsrd->ws.fhss, &ind->ie_wp, &ies.bs))
         return;
 
     // TODO: LFNVER-IE, LGTKHASH-IE, LBC-IE
@@ -537,25 +542,25 @@ static void ws_recv_pc(struct wsrd *wsrd, struct ws_ind *ind)
      *     and a PANVER-IE / PAN Version that is not equal to the receiving
      *     FFN’s current PAN version.
      */
-    if (pan_version != wsrd->ws.pan_version)
+    if (ies.panver != wsrd->ws.pan_version)
         trickle_inconsistent(&wsrd->pc_tkl, NULL);
     else
         trickle_consistent(&wsrd->pc_tkl);
 
     ws_neigh_us_update(&wsrd->ws.fhss, &ind->neigh->fhss,
-                       &ie_us.chan_plan, ie_us.dwell_interval);
+                       &ies.us.chan_plan, ies.us.dwell_interval);
 
-    if (wsrd->ws.pan_version >= 0 && seqno_cmp16(pan_version, wsrd->ws.pan_version) <= 0) {
+    if (wsrd->ws.pan_version >= 0 && seqno_cmp16(ies.panver, wsrd->ws.pan_version) <= 0) {
         if (eui64_eq(&wsrd->eapol_target_eui64, &ind->neigh->eui64) &&
-            !wsrd->fhss_bc_synced_to_target && pan_version == wsrd->ws.pan_version)
+            !wsrd->fhss_bc_synced_to_target && ies.panver == wsrd->ws.pan_version)
             ws_sync_fhss_bc(wsrd, ind->neigh);
         TRACE(TR_DROP, "drop %-9s: panver=%u < cur=%u", tr_ws_frame(WS_FT_PC),
-              pan_version, wsrd->ws.pan_version);
+              ies.panver, wsrd->ws.pan_version);
         return;
     }
 
-    ws_pan_version_update(wsrd, pan_version, gtkhash, ind, &ie_bs);
-    ws_neigh_bs_update(&wsrd->ws.fhss, &ind->neigh->fhss, &ie_bs);
+    ws_pan_version_update(wsrd, ind, &ies);
+    ws_neigh_bs_update(&wsrd->ws.fhss, &ind->neigh->fhss, &ies.bs);
     ws_sync_fhss_bc(wsrd, ind->neigh);
 }
 
