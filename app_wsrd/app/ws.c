@@ -420,12 +420,26 @@ void ws_check_gtkhash(struct wsrd *wsrd)
         supp_start_key_request(&wsrd->supp);
 }
 
+static void ws_disable_lfn(struct wsrd *wsrd)
+{
+    if (wsrd->ws.lfn_version >= 0 &&
+        ws_neigh_lfn_count(&wsrd->ws.neigh_table))
+        WARN("disable LFN support");
+
+    wsrd->ws.lfn_version = -1;
+
+    // TODO: Unregister LFN children with NA(EARO) and DAO No-Path
+}
+
 void ws_set_pan_version(struct wsrd *wsrd, int pan_version)
 {
     if (pan_version == wsrd->ws.pan_version)
         return;
     wsrd->ws.pan_version = pan_version;
     dbus_emit_change("PanVersion");
+
+    if (pan_version < 0)
+        ws_disable_lfn(wsrd);
 }
 
 // Wi-SUN FAN 1.1v11 6.3.2.3.5.1 Frames for FFN-FFN Messaging
@@ -435,6 +449,12 @@ struct ws_pc_ies {
     struct ws_bs_ie bs;
     uint16_t panver;
     uint8_t gtkhash[WS_GTK_COUNT][8];
+
+    bool has_lfnver;
+    uint16_t lfnver;
+    uint8_t lgtkhash[WS_GTK_COUNT][8];
+    unsigned int lgtk_index;
+    struct ws_lbc_ie lbc;
 };
 
 static void ws_pan_version_update(struct wsrd *wsrd, const struct ws_ind *ind,
@@ -466,6 +486,11 @@ static void ws_pan_version_update(struct wsrd *wsrd, const struct ws_ind *ind,
      * 2.a. An FFN MUST implement any changes in Broadcast Schedule [...]
      *   b. An FFN MUST confirm that it possesses the correct set of PAN GTKs
      *      as indicated by the GTKHASH-IE. [...]
+     *   c. If the LFN version number is greater than that already known
+     *     i.   The FFN must record the new incoming LFN Version [...]
+     *     ii.  The FFN must record the new Active LGTK Index [...]
+     *     iii. An FFN MUST confirm that it possesses the correct set of PAN
+     *          LGTKs as indicated by the LGTKHASH-IE.
      *   d. The FFN MUST store any unknown FFN-Wide or PAN-Wide IEs [...]
      */
 
@@ -479,6 +504,15 @@ static void ws_pan_version_update(struct wsrd *wsrd, const struct ws_ind *ind,
     // NOTE: In reconnect state, delay EAPoL handshake until parent is selected.
     if (!eui64_is_bc(&wsrd->eapol_target_eui64))
         ws_check_gtkhash(wsrd);
+
+    if (ies->has_lfnver) {
+        if (wsrd->ws.lfn_version < 0 || seqno_cmp16(ies->lfnver, wsrd->ws.lfn_version) > 0) {
+            wsrd->ws.lfn_version = ies->lfnver;
+            // TODO: LGTKHASH-IE, LBC-IE
+        }
+    } else {
+        ws_disable_lfn(wsrd);
+    }
 
     ws_ie_list_clear(&wsrd->ws.ie_list);
     ws_wh_wide_ies_read(&wsrd->ws.ie_list, ind->ie_hdr.data, ind->ie_hdr.data_size, BIT(WS_FT_PC));
@@ -515,7 +549,14 @@ static void ws_recv_pc(struct wsrd *wsrd, struct ws_ind *ind)
     if (!ws_ie_validate_bs(&wsrd->ws.fhss, &ind->ie_wp, &ies.bs))
         return;
 
-    // TODO: LFNVER-IE, LGTKHASH-IE, LBC-IE
+    ies.has_lfnver = ws_wp_nested_lfnver_read(ind->ie_wp.data, ind->ie_wp.data_size, &ies.lfnver);
+    if (ies.has_lfnver && (
+        !ws_wh_lbc_read(ind->ie_hdr.data, ind->ie_hdr.data_size, &ies.lbc) ||
+        !ws_wp_nested_lgtkhash_read(ind->ie_wp.data, ind->ie_wp.data_size,
+                                    ies.lgtkhash, &ies.lgtk_index))) {
+        TRACE(TR_DROP, "drop %-9s: missing LFN IE", "15.4");
+        return;
+    }
 
     /*
      *   Wi-SUN FAN 1.1v09 6.3.4.6.3.1 Usage of Trickle Timers

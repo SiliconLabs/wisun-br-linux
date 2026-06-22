@@ -117,6 +117,7 @@ struct ws_ctx {
     char     netname[WS_NETNAME_LEN];
     uint16_t pan_id; // 0xffff if not set
     int pan_version; // -1 if not set
+    int lfn_version; // -1 if not set
     /*
      * The following does NOT reflect the locally owned GTKs.
      * It is a copy of the latest GTKHASH-IE.

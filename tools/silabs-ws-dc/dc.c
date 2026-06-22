@@ -195,6 +195,7 @@ struct dc g_dc = {
 
     .ws.pan_id = 0xffff,
     .ws.pan_version = -1,
+    .ws.lfn_version = -1,
     .ws.on_recv_ind = ws_on_recv_ind,
     .ws.on_recv_cnf = ws_on_recv_cnf,
     .ws.neigh_table.on_del = dc_on_neigh_del,

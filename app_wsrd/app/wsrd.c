@@ -158,6 +158,7 @@ struct wsrd g_wsrd = {
     .prev_pan_id = 0xffff,
     .ws.pan_id = 0xffff,
     .ws.pan_version = -1,
+    .ws.lfn_version = -1,
     .ws.neigh_table.on_add          = wsrd_on_neigh_add,
     .ws.neigh_table.ws_etx_ctx.on_etx_outdated = wsrd_on_etx_outdated,
     .ws.neigh_table.ws_etx_ctx.on_etx_update   = wsrd_on_etx_update,
