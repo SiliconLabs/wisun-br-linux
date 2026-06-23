@@ -758,33 +758,48 @@ void ws_recv_eapol(struct wsrd *wsrd, struct ws_ind *ind)
 void ws_on_recv_ind(struct ws_ctx *ws, struct ws_ind *ind)
 {
     struct wsrd *wsrd = container_of(ws, struct wsrd, ws);
+    struct ws_lutt_ie ie_lutt;
     struct ws_utt_ie ie_utt;
 
-    if (!ws_wh_utt_read(ind->ie_hdr.data, ind->ie_hdr.data_size, &ie_utt)) {
-        TRACE(TR_DROP, "drop %-9s: missing UTT-IE", "15.4");
-        return;
-    }
-
-    switch (ie_utt.message_type) {
-    case WS_FT_PA:
-        ws_recv_pa(wsrd, ind);
-        break;
-    case WS_FT_PAS:
-        ws_recv_pas(wsrd, ind);
-        break;
-    case WS_FT_PC:
-        ws_recv_pc(wsrd, ind);
-        break;
-    case WS_FT_PCS:
-        ws_recv_pcs(wsrd, ind);
-        break;
-    case WS_FT_DATA:
-        ws_recv_data(wsrd, ind);
-        break;
-    case WS_FT_EAPOL:
-        ws_recv_eapol(wsrd, ind);
-        break;
-    default:
+    if (ws_wh_utt_read(ind->ie_hdr.data, ind->ie_hdr.data_size, &ie_utt)) {
+        switch (ie_utt.message_type) {
+        case WS_FT_PA:
+            ws_recv_pa(wsrd, ind);
+            break;
+        case WS_FT_PAS:
+            ws_recv_pas(wsrd, ind);
+            break;
+        case WS_FT_PC:
+            ws_recv_pc(wsrd, ind);
+            break;
+        case WS_FT_PCS:
+            ws_recv_pcs(wsrd, ind);
+            break;
+        case WS_FT_DATA:
+            ws_recv_data(wsrd, ind);
+            break;
+        case WS_FT_EAPOL:
+            ws_recv_eapol(wsrd, ind);
+            break;
+        default:
+            TRACE(TR_DROP, "drop %-9s: unsupported frame type",
+                  tr_ws_frame(ie_utt.message_type));
+            return;
+        }
+    } else if (ws_wh_lutt_read(ind->ie_hdr.data, ind->ie_hdr.data_size, &ie_lutt)) {
+        if (wsrd->state != WSRD_STATE_OPERATIONAL) {
+            TRACE(TR_DROP, "drop %-9s: LFN support not ready",
+                  tr_ws_frame(ie_lutt.message_type));
+            ws_neigh_del(&wsrd->ws.neigh_table, &ind->neigh->eui64);
+            return;
+        }
+        switch (ie_lutt.message_type) {
+        default:
+            TRACE(TR_DROP, "drop %-9s: unsupported LFN frame type",
+                  tr_ws_frame(ie_lutt.message_type));
+            return;
+        }
+    } else {
         TRACE(TR_DROP, "drop %-9s: unsupported frame type", "15.4");
         return;
     }
