@@ -468,6 +468,8 @@ void ws_if_send_eapol(struct ws_ctx *ws, uint8_t kmp_id,
                       const struct eui64 *dst,
                       const struct eui64 *ea)
 {
+    const struct ws_neigh *neigh = ws_neigh_get(&ws->neigh_table, dst);
+    const bool is_lfn = neigh && neigh->node_role == WS_NR_ROLE_LFN;
     struct ws_req req = {
         .ack_req      = true,
         .dst          = *dst,
@@ -475,7 +477,7 @@ void ws_if_send_eapol(struct ws_ctx *ws, uint8_t kmp_id,
         .wh_ies.utt   = true,
         .wh_ies.bt    = ws->fhss.bc_interval != 0,
         .wh_ies.ea    = ea,
-        // TODO: LBT-IE
+        .wh_ies.lbt   = is_lfn,
         .wp_ies.us    = true, // TODO: only include US-IE if 1st unicast frame to neighbor
         .wp_ies.pom   = ws->phy.phy_op_modes[0] != 0,
         .multiplex_id = MPX_ID_KMP,
@@ -483,7 +485,7 @@ void ws_if_send_eapol(struct ws_ctx *ws, uint8_t kmp_id,
         .pkt          = pkt,
         .pkt_len      = pkt_len,
         .frame_type   = WS_FT_EAPOL,
-        .fhss_type    = HIF_FHSS_TYPE_FFN_UC,
+        .fhss_type    = is_lfn ? HIF_FHSS_TYPE_LFN_UC : HIF_FHSS_TYPE_FFN_UC,
     };
 
     ws_if_send(ws, &req);
