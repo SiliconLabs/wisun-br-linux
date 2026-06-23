@@ -102,6 +102,17 @@ static void ws_write_ies(struct ws_ctx *ws, struct iobuf_write *iobuf, uint8_t f
         ws_wh_sl_dc_id_write(iobuf, wh_ies->sl_dc_id);
     if (wh_ies->ea)
         ws_wh_ea_write(iobuf, wh_ies->ea);
+    if (wh_ies->lbt)
+        ws_wh_lbt_write(iobuf);
+    if (wh_ies->nr)
+        ws_wh_nr_write(iobuf, WS_NR_ROLE_ROUTER);
+    if (wh_ies->flus)
+        ws_wh_flus_write(iobuf, ws->fhss.uc_dwell_interval, 0);
+    if (wh_ies->lbs)
+        ws_wh_lbs_write(iobuf, ws->fhss.lfn_bc_interval, ws->fhss.bsi, 0,
+                        ws->fhss.lfn_bc_sync_period);
+    if (wh_ies->panid)
+        ws_wh_panid_write(iobuf, ws->pan_id);
     SLIST_FOREACH(ie, &ws->ie_list, link) {
         if (!(ie->frame_type_mask & BIT(frame_type)))
             continue;
@@ -121,6 +132,8 @@ static void ws_write_ies(struct ws_ctx *ws, struct iobuf_write *iobuf, uint8_t f
         ws_wp_nested_us_write(iobuf, &ws->fhss);
     if (wp_ies->bs)
         ws_wp_nested_bs_write(iobuf, &ws->fhss);
+    if (wp_ies->lcp)
+        ws_wp_nested_lcp_write(iobuf, 0, &ws->fhss);
     if (wp_ies->pan)
         ws_wp_nested_pan_write(iobuf, wp_ies->pan->pan_size, wp_ies->pan->routing_cost, wp_ies->pan->use_parent_bs_ie,
                                wp_ies->pan->routing_method, wp_ies->pan->lfn_window_style, wp_ies->pan->fan_tps_version);
