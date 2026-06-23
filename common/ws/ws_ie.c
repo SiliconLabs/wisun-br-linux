@@ -1015,10 +1015,14 @@ bool ws_wp_nested_lgtkhash_read(const uint8_t *data, uint16_t length, uint8_t lg
 {
     struct iobuf_read ie_buf;
     unsigned valid_hashs;
+    uint8_t tmp8;
 
     ieee802154_ie_find_nested(data, length, WS_WPIE_LGTKHASH, &ie_buf, false);
-    valid_hashs = FIELD_GET(WS_MASK_LGTKHASH_LGTK0 | WS_MASK_LGTKHASH_LGTK1 | WS_MASK_LGTKHASH_LGTK2, *data);
-    *active_lgtk_index = FIELD_GET(WS_MASK_LGTKHASH_INDEX, *data);
+    tmp8 = iobuf_pop_u8(&ie_buf);
+    valid_hashs = FIELD_GET(WS_MASK_LGTKHASH_LGTK0 |
+                            WS_MASK_LGTKHASH_LGTK1 |
+                            WS_MASK_LGTKHASH_LGTK2, tmp8);
+    *active_lgtk_index = FIELD_GET(WS_MASK_LGTKHASH_INDEX, tmp8);
     for (int i = 0; i < 3; i++) {
         if (valid_hashs & BIT(i))
             iobuf_pop_data(&ie_buf, lgtkhash[i], 8);
