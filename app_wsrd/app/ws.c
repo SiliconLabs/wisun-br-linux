@@ -789,6 +789,63 @@ void ws_recv_eapol(struct wsrd *wsrd, struct ws_ind *ind)
     }
 }
 
+// Wi-SUN FAN 1.1v11 6.3.4.6.4.2.1.2 FFN Processing of LFN PAN Advertisement Solicit
+static void ws_recv_lpas(struct wsrd *wsrd, struct ws_ind *ind)
+{
+    struct ws_neigh *parent_neigh = NULL;
+    struct ipv6_neigh *parent;
+    struct ws_lus_ie ie_lus;
+    struct ws_lcp_ie ie_lcp;
+    struct ws_lnd_ie ie_lnd;
+    struct ws_nr_ie ie_nr;
+    int sensitivity_dbm;
+
+    // Wi-SUN FAN 1.1v11 6.3.2.3.5.2 Frames for FFN-LFN Messaging
+    if (!ws_wh_nr_read(ind->ie_hdr.data, ind->ie_hdr.data_size, &ie_nr) ||
+        ie_nr.node_role != WS_NR_ROLE_LFN) {
+        TRACE(TR_DROP, "drop %-9s: invalid NR-IE", tr_ws_frame(WS_FT_LPAS));
+        return;
+    }
+    if (!ws_wh_lnd_read(ind->ie_hdr.data, ind->ie_hdr.data_size, &ie_lnd)) {
+        TRACE(TR_DROP, "drop %-9s: missing LND-IE", tr_ws_frame(WS_FT_LPAS));
+        return;
+    }
+    if (!ws_wh_lus_read(ind->ie_hdr.data, ind->ie_hdr.data_size, &ie_lus) ||
+        ie_lus.channel_plan_tag == WS_CHAN_PLAN_TAG_CURRENT) {
+        TRACE(TR_DROP, "drop %-9s: invalid LUS-IE", tr_ws_frame(WS_FT_LPAS));
+        return;
+    }
+    if (!ws_ie_validate_lus(&wsrd->ws.fhss, &ie_lus, &ind->ie_wp, &ie_lcp))
+        return;
+    if (!ws_ie_validate_netname(wsrd->ws.netname, &ind->ie_wp))
+        return;
+
+    sensitivity_dbm = wsrd->ws.rcp.rail_config_list[wsrd->ws.phy.rcp_rail_config_index].sensitivity_dbm;
+    if (ind->hif->rx_power_dbm < sensitivity_dbm + ie_lnd.response_threshold) {
+        TRACE(TR_DROP, "drop %-9s: rsl=%idbm < sens=%idbm + thresh=%idb",
+              tr_ws_frame(WS_FT_LPAS), ind->hif->rx_power_dbm,
+              sensitivity_dbm, ie_lnd.response_threshold);
+        return;
+    }
+
+    ws_neigh_lnd_update(&ind->neigh->fhss, &ie_lnd, ind->hif->timestamp_us);
+    ws_neigh_lus_update(&wsrd->ws.fhss, ind->neigh,
+                        &ie_lcp.chan_plan, ie_lus.listen_interval);
+    ws_wp_nested_pom_read(ind->ie_wp.data, ind->ie_wp.data_size,
+                          &ind->neigh->pom_ie);
+
+    parent = rpl_neigh_get_parent(&wsrd->ipv6, RPL_PATH_CTL_PREFERRED);
+    if (parent)
+        parent_neigh = ws_neigh_get(&wsrd->ws.neigh_table, &parent->eui64);
+    if (!parent_neigh || !parent_neigh->ie_pan.fan_tps_version) {
+        TRACE(TR_TX_ABORT, "tx-abort %-9s: unknown parent PAN-IE", tr_ws_frame(WS_FT_LPA));
+        return;
+    }
+
+    ws_if_send_lpa(&wsrd->ws, &ind->hdr.src, parent_neigh->ie_pan.pan_size,
+                   ws_get_own_routing_cost(wsrd));
+}
+
 void ws_on_recv_ind(struct ws_ctx *ws, struct ws_ind *ind)
 {
     struct wsrd *wsrd = container_of(ws, struct wsrd, ws);
@@ -828,6 +885,9 @@ void ws_on_recv_ind(struct ws_ctx *ws, struct ws_ind *ind)
             return;
         }
         switch (ie_lutt.message_type) {
+        case WS_FT_LPAS:
+            ws_recv_lpas(wsrd, ind);
+            break;
         default:
             TRACE(TR_DROP, "drop %-9s: unsupported LFN frame type",
                   tr_ws_frame(ie_lutt.message_type));

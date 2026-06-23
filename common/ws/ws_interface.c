@@ -565,6 +565,40 @@ void ws_if_send_pc(struct ws_ctx *ws)
     ws_if_send(ws, &req);
 }
 
+void ws_if_send_lpa(struct ws_ctx *ws, struct eui64 *dst,
+                    uint16_t pan_size, uint16_t routing_cost)
+{
+    struct ws_req req = {
+        // Wi-SUN FAN 1.1v11 6.3.2.1.9 LFN PAN Advertisement Frame
+        .dst            = *dst,
+        .pan_id         = UINT16_MAX,
+        // Wi-SUN FAN 1.1v11 6.3.2.3.5.2 Frames for FFN-LFN Messaging
+        .wh_ies.utt     = true,
+        .wh_ies.bt      = true,
+        .wh_ies.lbt     = true,
+        .wh_ies.nr      = true,
+        .wh_ies.flus    = true,
+        .wh_ies.lbs     = true,
+        .wh_ies.panid   = true,
+        .wp_ies.bs      = true,
+        .wp_ies.pan = &(struct ws_pan_ie){
+            .pan_size         = pan_size,
+            .routing_cost     = routing_cost,
+            .use_parent_bs_ie = 1,
+            .routing_method   = 1,
+            .lfn_window_style = 0,
+            .fan_tps_version  = WS_FAN_VERSION_1_1,
+        },
+        .wp_ies.netname = true,
+        .wp_ies.lcp     = true,
+        .wp_ies.jm      = ws->has_jm,
+        .frame_type     = WS_FT_LPA,
+        .fhss_type      = HIF_FHSS_TYPE_LFN_PA,
+    };
+
+    ws_if_send(ws, &req);
+}
+
 int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
 {
     struct ieee802154_hdr hdr = {

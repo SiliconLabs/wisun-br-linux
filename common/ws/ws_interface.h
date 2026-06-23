@@ -162,6 +162,8 @@ void ws_if_send_pas(struct ws_ctx *ws);
 void ws_if_send_pa(struct ws_ctx *ws, uint16_t pan_size, uint16_t routing_cost);
 void ws_if_send_pcs(struct ws_ctx *ws, uint16_t pan_id);
 void ws_if_send_pc(struct ws_ctx *ws);
+void ws_if_send_lpa(struct ws_ctx *ws, struct eui64 *dst,
+                    uint16_t pan_size, uint16_t routing_cost);
 int ws_if_send(struct ws_ctx *ws, struct ws_req *req);
 
 const char *tr_ws_frame(uint8_t type);
