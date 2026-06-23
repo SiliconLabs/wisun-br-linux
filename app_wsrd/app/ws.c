@@ -474,6 +474,26 @@ void ws_set_pan_version(struct wsrd *wsrd, int pan_version)
         ws_disable_lfn(wsrd);
 }
 
+static bool ws_process_lus(struct wsrd *wsrd, struct ws_ind *ind)
+{
+    struct ws_lus_ie ie_lus;
+    struct ws_lcp_ie ie_lcp;
+
+    if (!ws_wh_lus_read(ind->ie_hdr.data, ind->ie_hdr.data_size, &ie_lus))
+        return true;
+    if (!ws_ie_validate_lus(&wsrd->ws.fhss, &ie_lus, &ind->ie_wp, &ie_lcp))
+        return false;
+
+    if (ie_lus.channel_plan_tag == WS_CHAN_PLAN_TAG_CURRENT)
+        ws_neigh_lus_update(&wsrd->ws.fhss, ind->neigh,
+                            NULL, ie_lus.listen_interval);
+    else
+        ws_neigh_lus_update(&wsrd->ws.fhss, ind->neigh,
+                            &ie_lcp.chan_plan, ie_lus.listen_interval);
+    ws_if_update_lfn_timing(&wsrd->ws, ind->neigh);
+    return true;
+}
+
 static void ws_set_lbc(struct wsrd *wsrd, const struct ws_lbc_ie *lbc)
 {
     if (wsrd->ws.fhss.lfn_bc_interval == lbc->lfn_broadcast_interval &&
@@ -791,6 +811,14 @@ static void ws_recv_eapol_ffn(struct wsrd *wsrd, struct ws_ind *ind)
     ws_recv_eapol(wsrd, ind);
 }
 
+static void ws_recv_eapol_lfn(struct wsrd *wsrd, struct ws_ind *ind)
+{
+    if (!ws_process_lus(wsrd, ind))
+        return;
+
+    ws_recv_eapol(wsrd, ind);
+}
+
 // Wi-SUN FAN 1.1v11 6.3.4.6.4.2.1.2 FFN Processing of LFN PAN Advertisement Solicit
 static void ws_recv_lpas(struct wsrd *wsrd, struct ws_ind *ind)
 {
@@ -890,6 +918,9 @@ void ws_on_recv_ind(struct ws_ctx *ws, struct ws_ind *ind)
         switch (ie_lutt.message_type) {
         case WS_FT_LPAS:
             ws_recv_lpas(wsrd, ind);
+            break;
+        case WS_FT_EAPOL:
+            ws_recv_eapol_lfn(wsrd, ind);
             break;
         default:
             TRACE(TR_DROP, "drop %-9s: unsupported LFN frame type",
