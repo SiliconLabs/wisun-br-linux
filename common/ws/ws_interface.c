@@ -693,3 +693,27 @@ int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
     iobuf_free(&iobuf);
     return frame_ctx->handle;
 }
+
+void ws_if_update_lfn_timing(struct ws_ctx *ws, const struct ws_neigh *neigh)
+{
+    struct ws_frame_ctx *frame_ctx;
+    uint8_t *handle_list = NULL;
+    uint8_t handle_count = 0;
+
+    SLIST_FOREACH(frame_ctx, &ws->frame_ctx_list, link) {
+        if (frame_ctx->type == WS_FT_LPA)
+            continue;
+        if (!eui64_eq(&frame_ctx->dst, &neigh->eui64))
+            continue;
+        handle_list = realloc(handle_list, ++handle_count);
+        FATAL_ON(!handle_list, 2, "%s: realloc: %m", __func__);
+        handle_list[handle_count - 1] = frame_ctx->handle;
+    }
+    if (handle_count) {
+        if (version_older_than(ws->rcp.version_api, 2, 9, 0))
+            WARN("efficient lfn timing update requires RCP API >= 2.9");
+        else
+            rcp_set_fhss_lfn_uc(&ws->rcp, handle_list, handle_count, &neigh->fhss);
+    }
+    free(handle_list);
+}
