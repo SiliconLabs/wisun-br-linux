@@ -170,20 +170,32 @@ static int dbus_get_primary_parent(sd_bus *bus, const char *path, const char *in
     return 0;
 }
 
-static int dbus_get_gaks(sd_bus *bus, const char *path, const char *interface,
-                         const char *property, sd_bus_message *reply,
-                         void *userdata, sd_bus_error *ret_error)
+static int __dbus_get_gaks(struct wsrd *wsrd, sd_bus_message *reply,
+                           int offset, int count)
 {
-    struct wsrd *wsrd = userdata;
     uint8_t gak[16];
 
     sd_bus_message_open_container(reply, 'a', "ay");
-    for (int i = 0; i < 4; i++) {
-        ws_generate_gak(wsrd->config.ws_netname, wsrd->supp.gtks[i].key, gak);
+    for (int i = 0; i < count; i++) {
+        ws_generate_gak(wsrd->config.ws_netname, wsrd->supp.gtks[i + offset].key, gak);
         sd_bus_message_append_array(reply, 'y', gak, sizeof(gak));
     }
     sd_bus_message_close_container(reply);
     return 0;
+}
+
+static int dbus_get_gaks(sd_bus *bus, const char *path, const char *interface,
+                         const char *property, sd_bus_message *reply,
+                         void *userdata, sd_bus_error *ret_error)
+{
+    return __dbus_get_gaks(userdata, reply, 0, WS_GTK_COUNT);
+}
+
+static int dbus_get_lgaks(sd_bus *bus, const char *path, const char *interface,
+                          const char *property, sd_bus_message *reply,
+                          void *userdata, sd_bus_error *ret_error)
+{
+    return __dbus_get_gaks(userdata, reply, WS_GTK_COUNT, WS_LGTK_COUNT);
 }
 
 static int dbus_get_hw_address(sd_bus *bus, const char *path, const char *interface,
@@ -237,6 +249,7 @@ const struct sd_bus_vtable wsrd_dbus_vtable[] = {
     SD_BUS_PROPERTY("DutyCycleLevel", "i",  dbus_get_duty_cycle_level, 0,                                   SD_BUS_VTABLE_PROPERTY_EMITS_CHANGE),
     SD_BUS_PROPERTY("PanId",         "q",   NULL,                    offsetof(struct wsrd, ws.pan_id),      SD_BUS_VTABLE_PROPERTY_EMITS_CHANGE),
     SD_BUS_PROPERTY("Gaks",          "aay", dbus_get_gaks,           0,                                     SD_BUS_VTABLE_PROPERTY_EMITS_CHANGE),
+    SD_BUS_PROPERTY("Lgaks",         "aay", dbus_get_lgaks,          0,                                     SD_BUS_VTABLE_PROPERTY_EMITS_CHANGE),
     SD_BUS_PROPERTY("PanVersion",    "i",   NULL,                    offsetof(struct wsrd, ws.pan_version), SD_BUS_VTABLE_PROPERTY_EMITS_CHANGE),
     SD_BUS_PROPERTY("PrimaryParent", "ay",  dbus_get_primary_parent, offsetof(struct wsrd, ipv6),           SD_BUS_VTABLE_PROPERTY_EMITS_CHANGE),
     SD_BUS_PROPERTY("JoinState",     "u",   dbus_get_join_state,     offsetof(struct wsrd, state),          SD_BUS_VTABLE_PROPERTY_EMITS_CHANGE),

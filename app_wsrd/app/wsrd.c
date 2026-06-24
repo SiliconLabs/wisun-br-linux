@@ -385,8 +385,7 @@ static void wsrd_eapol_on_gtk_change(struct supp_ctx *supp, const uint8_t gtk[16
     } else {
         rcp_set_sec_key(&wsrd->ws.rcp, index, NULL, 0);
     }
-    if (index <= WS_GTK_COUNT)
-        dbus_emit_change("Gaks");
+    dbus_emit_change(index <= WS_GTK_COUNT ? "Gaks" : "Lgaks");
 
     if (ws_gtkl(supp->gtks, WS_GTK_COUNT) == supp->auth_gtkl)
         join_state_transition(wsrd, WSRD_EVENT_AUTH_SUCCESS);
