@@ -372,9 +372,7 @@ static void wsrd_eapol_on_gtk_change(struct supp_ctx *supp, const uint8_t gtk[16
     struct ws_neigh *neigh;
     uint8_t gak[16];
 
-    // TODO: handle LGTK
-    if (index > 4)
-        return;
+    BUG_ON(!index || index > WS_GTK_COUNT + WS_LGTK_COUNT);
 
     SLIST_FOREACH(neigh, &wsrd->ws.neigh_table.neigh_list, link)
         neigh->frame_counter_min[index - 1] = gtk ? 0 : UINT32_MAX;
@@ -387,7 +385,8 @@ static void wsrd_eapol_on_gtk_change(struct supp_ctx *supp, const uint8_t gtk[16
     } else {
         rcp_set_sec_key(&wsrd->ws.rcp, index, NULL, 0);
     }
-    dbus_emit_change("Gaks");
+    if (index <= WS_GTK_COUNT)
+        dbus_emit_change("Gaks");
 
     if (ws_gtkl(supp->gtks, WS_GTK_COUNT) == supp->auth_gtkl)
         join_state_transition(wsrd, WSRD_EVENT_AUTH_SUCCESS);
