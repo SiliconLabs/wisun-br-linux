@@ -437,67 +437,53 @@ struct ws_pc_ies {
     uint8_t gtkhash[WS_GTK_COUNT][8];
 };
 
-/*
- *   Wi-SUN FAN 1.1v09 6.3.4.6.3.2.5 FFN Join State 5: Operational
- * If an FFN receives a PAN Configuration indicating a PAN version number
- * (PANVER-IE) that is greater than (newer than) that already known to the FFN:
- */
 static void ws_pan_version_update(struct wsrd *wsrd, const struct ws_ind *ind,
                                   const struct ws_pc_ies *ies)
 {
-    // Note: In reconnect state, the PAN ID is not set at this stage.
+    // NOTE: In reconnect state, the PAN ID is not set at this stage.
     if (wsrd->ws.pan_id == 0xffff)
         ws_set_pan_id(wsrd, ind->hdr.pan_id);
+
     /*
-     * 1. The FFN MUST record the new incoming PAN Version as the FFN’s new PAN
-     * Version.
+     *   Wi-SUN FAN 1.1v11 6.5.4.2 Auxiliary Security Header
+     * For FFN frame exchange, the index value is learned from the PAN
+     * Configuration frame’s Auxiliary Security Header.
      */
-    ws_set_pan_version(wsrd, ies->panver);
-    // NOTE: A PAN version change means the BR is alive.
-    ws_pan_timeout_update(wsrd);
+    ws_update_gak_index(wsrd, ind->hdr.key_index);
+
     /*
      *   Wi-SUN FAN 1.1v09 6.3.2.3.2.6 GTK Hash Information Element (GTKHASH-IE)
      * A Router MUST report the GTK Hash values received with the latest
      * received PAN Version.
      */
     memcpy(wsrd->ws.gtkhash, ies->gtkhash, sizeof(wsrd->ws.gtkhash));
+
     /*
-     *   Wi-SUN FAN 1.1v09 6.3.4.6.3 FFN Discovery / Join
-     * A Border Router MUST increment PAN Version (PANVER-IE) and reset its PC
-     * Trickle timer when any of the following occurs:
-     * [...]
-     * c. A change in the FFN GTK (derived key) used for FFN-FFN frame security.
+     *   Wi-SUN FAN 1.1v11 6.3.4.6.3.2.5 FFN Join State 5: Operational
+     * If an FFN receives a PAN Configuration indicating a PAN version number
+     * that is greater than that already known to the FFN:
+     * 1. The FFN MUST record the new incoming PAN Version [...]
+     * 2.a. An FFN MUST implement any changes in Broadcast Schedule [...]
+     *   b. An FFN MUST confirm that it possesses the correct set of PAN GTKs
+     *      as indicated by the GTKHASH-IE. [...]
+     *   d. The FFN MUST store any unknown FFN-Wide or PAN-Wide IEs [...]
      */
-    ws_update_gak_index(wsrd, ind->hdr.key_index);
-    /*
-     * 2. The FFN must examine the content of the PAN Configuration to
-     * determine incoming changes and take appropriate action:
-     *
-     * a. An FFN MUST implement any changes in Broadcast Schedule indicated by
-     * the BS-IE.
-     * Note: Handled in ws_recv_pc().
-     *
-     * b. An FFN MUST confirm that it possesses the correct set of PAN GTKs as
-     * indicated by the GTKHASH-IE. If the FFN determines the hash of a GTK in
-     * its possession does not match that reported by the Border Router, the
-     * FFN MUST execute the security flow (described in section 6.5) to acquire
-     * that GTK.
-     *
-     * NOTE: In "reconnect" state, on PC RX, a GTKHASH mismatch may occur.
-     * However, in that state, we do not have any EAPOL target. Therefore,
-     * we delay the processing of the GTKHASH-IE to the next successful
-     * parent selection.
-     */
+
+    ws_set_pan_version(wsrd, ies->panver);
+    // NOTE: A PAN version change means the BR is alive.
+    ws_pan_timeout_update(wsrd);
+
+    ws_neigh_bs_update(&wsrd->ws.fhss, &ind->neigh->fhss, &ies->bs);
+    ws_sync_fhss_bc(wsrd, ind->neigh);
+
+    // NOTE: In reconnect state, delay EAPoL handshake until parent is selected.
     if (!eui64_is_bc(&wsrd->eapol_target_eui64))
         ws_check_gtkhash(wsrd);
-    /*
-     * d. The FFN MUST store any unknown FFN-Wide or PAN-Wide IEs for inclusion
-     * in subsequent PAN Configuration and LFN Configuration frame transmissions
-     * by the FFN.
-     */
+
     ws_ie_list_clear(&wsrd->ws.ie_list);
     ws_wh_wide_ies_read(&wsrd->ws.ie_list, ind->ie_hdr.data, ind->ie_hdr.data_size, BIT(WS_FT_PC));
     ws_wp_nested_wide_ies_read(&wsrd->ws.ie_list, ind->ie_wp.data, ind->ie_wp.data_size, BIT(WS_FT_PC));
+
     join_state_transition(wsrd, WSRD_EVENT_PC_RX);
 }
 
@@ -560,8 +546,6 @@ static void ws_recv_pc(struct wsrd *wsrd, struct ws_ind *ind)
     }
 
     ws_pan_version_update(wsrd, ind, &ies);
-    ws_neigh_bs_update(&wsrd->ws.fhss, &ind->neigh->fhss, &ies.bs);
-    ws_sync_fhss_bc(wsrd, ind->neigh);
 }
 
 static void ws_recv_pcs(struct wsrd *wsrd, struct ws_ind *ind)
