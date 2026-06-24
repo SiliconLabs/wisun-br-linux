@@ -447,14 +447,18 @@ void ws_if_recv_cnf(struct rcp *rcp, const struct rcp_tx_cnf *hif_cnf)
 
 int ws_if_send_data(struct ws_ctx *ws, const void *pkt, size_t pkt_len, const struct eui64 *dst)
 {
+    struct ws_neigh *neigh = ws_neigh_get(&ws->neigh_table, dst);
+    const bool is_lfn = neigh && neigh->node_role == WS_NR_ROLE_LFN;
     struct ws_req req = {
+        // Wi-SUN FAN 1.1v11 6.3.2.1.6 Upper Layer Application Data Frame
         .ack_req      = !eui64_is_bc(dst),
         .dst          = *dst,
         .pan_id       = eui64_is_bc(dst) ? ws->pan_id : UINT16_MAX,
         .sec_level    = IEEE802154_SEC_LEVEL_ENC_MIC64,
+        // Wi-SUN FAN 1.1v11 6.3.2.3.5.3 Frames for General Purpose Messaging
         .wh_ies.utt   = true,
         .wh_ies.bt    = ws->fhss.bc_interval != 0,
-        // TODO: LBT-IE
+        .wh_ies.lbt   = is_lfn,
         .wp_ies.us    = true, // TODO: only include US-IE if 1st unicast frame to neighbor
         .wp_ies.pom   = ws->phy.phy_op_modes[0] != 0,
         // TODO: JM-IE
@@ -462,7 +466,9 @@ int ws_if_send_data(struct ws_ctx *ws, const void *pkt, size_t pkt_len, const st
         .pkt          = pkt,
         .pkt_len      = pkt_len,
         .frame_type   = WS_FT_DATA,
-        .fhss_type    = eui64_is_bc(dst) ? HIF_FHSS_TYPE_FFN_BC : HIF_FHSS_TYPE_FFN_UC,
+        .fhss_type    = eui64_is_bc(dst) ?
+                        (is_lfn ? HIF_FHSS_TYPE_LFN_BC : HIF_FHSS_TYPE_FFN_BC) :
+                        (is_lfn ? HIF_FHSS_TYPE_LFN_UC : HIF_FHSS_TYPE_FFN_UC),
     };
 
     return ws_if_send(ws, &req);
