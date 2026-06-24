@@ -608,13 +608,16 @@ void ws_if_send_lpa(struct ws_ctx *ws, struct eui64 *dst,
 
 int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
 {
+    const bool is_lfn = (req->fhss_type == HIF_FHSS_TYPE_LFN_UC ||
+                         req->fhss_type == HIF_FHSS_TYPE_LFN_BC ||
+                         req->fhss_type == HIF_FHSS_TYPE_LFN_PA);
     struct ieee802154_hdr hdr = {
         .frame_type   = IEEE802154_FRAME_TYPE_DATA,
         .seqno        = req->pkt ? ws->seqno++ : -1,
         .pan_id       = req->pan_id,
         .ack_req      = req->ack_req,
         .sec_level    = req->sec_level,
-        .key_index    = req->sec_level ? ws->gak_index : 0,
+        .key_index    = req->sec_level ? (is_lfn ? ws->lgak_index : ws->gak_index) : 0,
         .src          = ws->rcp.eui64,
         .dst          = req->dst,
     };
@@ -628,7 +631,7 @@ int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
     bool has_rates = false;
     int offset, tr_group;
 
-    if (req->sec_level && !ws->gak_index) {
+    if (req->sec_level && !hdr.key_index) {
         TRACE(TR_TX_ABORT, "tx-abort %-9s: security not ready", tr_ws_frame(req->frame_type));
         return -ENOKEY;
     }
