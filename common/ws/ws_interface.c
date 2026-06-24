@@ -249,6 +249,11 @@ void ws_if_recv_ind(struct rcp *rcp, const struct rcp_rx_ind *hif_ind)
             return;
         }
         FATAL_ON(ind.hdr.key_index < 1 || ind.hdr.key_index > HIF_KEY_COUNT, 3);
+        if ((ind.hdr.key_index > WS_GTK_COUNT &&
+             ind.hdr.key_index <= WS_GTK_COUNT + WS_LGTK_COUNT) != has_lutt) {
+            TRACE(TR_DROP, "drop %-9s: invalid key index", "15.4");
+            return;
+        }
         if (ind.neigh->frame_counter_min[ind.hdr.key_index - 1] > ind.hdr.frame_counter ||
             ind.neigh->frame_counter_min[ind.hdr.key_index - 1] == UINT32_MAX) {
             TRACE(TR_DROP, "drop %-9s: frame cnt=%u < cnt-min=%u for key-idx=%u src=%s",
