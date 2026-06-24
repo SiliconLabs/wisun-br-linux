@@ -17,6 +17,7 @@
  */
 #include <string.h>
 #include <stdint.h>
+#include "common/crypto/ws_keys.h"
 #include "common/ws/ws_ie_list.h"
 #include "common/ws/ws_regdb.h"
 #include "common/ws/ws_types.h"
@@ -1025,6 +1026,8 @@ bool ws_wp_nested_lgtkhash_read(const uint8_t *data, uint16_t length, uint8_t lg
                             WS_MASK_LGTKHASH_LGTK1 |
                             WS_MASK_LGTKHASH_LGTK2, tmp8);
     *active_lgtk_index = FIELD_GET(WS_MASK_LGTKHASH_INDEX, tmp8);
+    if (*active_lgtk_index >= WS_LGTK_COUNT)
+        return false;
     for (int i = 0; i < 3; i++) {
         if (valid_hashs & BIT(i))
             iobuf_pop_data(&ie_buf, lgtkhash[i], 8);
