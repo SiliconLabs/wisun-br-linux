@@ -398,15 +398,13 @@ void ws_pan_timeout_update(struct wsrd *wsrd)
                     (uint64_t)wsrd->config.pan_timeout_s * 900); // 90%
 }
 
-static void ws_update_gak_index(struct wsrd *wsrd, uint8_t key_index)
+static void ws_set_gak_index(struct wsrd *wsrd, uint8_t key_index)
 {
-    // TODO: handle LGTKs
-    if (key_index > 4)
+    BUG_ON(!key_index || key_index > WS_GTK_COUNT);
+    if (wsrd->ws.gak_index == key_index)
         return;
-    if (wsrd->ws.gak_index != key_index) {
-        TRACE(TR_SECURITY, "sec: gak index change old:%u new:%u", wsrd->ws.gak_index, key_index);
-        wsrd_storage_store(wsrd);
-    }
+    TRACE(TR_SECURITY, "sec: activate %s", tr_gakname(key_index - 1));
+    wsrd_storage_store(wsrd);
     wsrd->ws.gak_index = key_index;
 }
 
@@ -532,7 +530,7 @@ static void ws_pan_version_update(struct wsrd *wsrd, const struct ws_ind *ind,
      * For FFN frame exchange, the index value is learned from the PAN
      * Configuration frame’s Auxiliary Security Header.
      */
-    ws_update_gak_index(wsrd, ind->hdr.key_index);
+    ws_set_gak_index(wsrd, ind->hdr.key_index);
 
     /*
      *   Wi-SUN FAN 1.1v09 6.3.2.3.2.6 GTK Hash Information Element (GTKHASH-IE)
