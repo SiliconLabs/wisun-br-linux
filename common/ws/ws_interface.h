@@ -138,6 +138,7 @@ struct ws_ctx {
     struct eui64 edfe_src;
     int     eapol_relay_fd;
     uint8_t gak_index;
+    uint8_t lgak_index;
 
     uint32_t tx_duration_ms; // Time spent in TX during the last hour
     const struct duty_cycle_cfg *duty_cycle_cfg;

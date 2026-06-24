@@ -398,14 +398,25 @@ void ws_pan_timeout_update(struct wsrd *wsrd)
                     (uint64_t)wsrd->config.pan_timeout_s * 900); // 90%
 }
 
-static void ws_set_gak_index(struct wsrd *wsrd, uint8_t key_index)
+static void ws_set_key_index(struct wsrd *wsrd, uint8_t key_index, uint8_t *dst)
 {
-    BUG_ON(!key_index || key_index > WS_GTK_COUNT);
-    if (wsrd->ws.gak_index == key_index)
+    if (*dst == key_index)
         return;
     TRACE(TR_SECURITY, "sec: activate %s", tr_gakname(key_index - 1));
     wsrd_storage_store(wsrd);
-    wsrd->ws.gak_index = key_index;
+    *dst = key_index;
+}
+
+static void ws_set_gak_index(struct wsrd *wsrd, uint8_t key_index)
+{
+    BUG_ON(!key_index || key_index > WS_GTK_COUNT);
+    ws_set_key_index(wsrd, key_index, &wsrd->ws.gak_index);
+}
+
+static void ws_set_lgak_index(struct wsrd *wsrd, uint8_t key_index)
+{
+    BUG_ON(key_index <= WS_GTK_COUNT || key_index > WS_GTK_COUNT + WS_LGTK_COUNT);
+    ws_set_key_index(wsrd, key_index, &wsrd->ws.lgak_index);
 }
 
 void ws_check_gtkhash(struct wsrd *wsrd)
@@ -528,9 +539,13 @@ static void ws_pan_version_update(struct wsrd *wsrd, const struct ws_ind *ind,
     /*
      *   Wi-SUN FAN 1.1v11 6.5.4.2 Auxiliary Security Header
      * For FFN frame exchange, the index value is learned from the PAN
-     * Configuration frame’s Auxiliary Security Header.
+     * Configuration frame’s Auxiliary Security Header. For LFN-FFN frame
+     * exchange: [...] An FFN learns the key index value from the PAN
+     * Configuration frame’s LGTKHASH-IE.
      */
     ws_set_gak_index(wsrd, ind->hdr.key_index);
+    if (ies->has_lfnver)
+        ws_set_lgak_index(wsrd, ies->lgtk_index + WS_GTK_COUNT + 1);
 
     /*
      *   Wi-SUN FAN 1.1v09 6.3.2.3.2.6 GTK Hash Information Element (GTKHASH-IE)
