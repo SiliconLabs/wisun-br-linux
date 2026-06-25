@@ -19,6 +19,7 @@
 struct ws_generic_channel_info;
 struct ws_fhss_config;
 struct iobuf_read;
+struct ws_lcp_ie;
 struct ws_pan_ie;
 struct ws_us_ie;
 struct ws_bs_ie;
@@ -27,6 +28,7 @@ bool ws_ie_validate_chan_plan(struct ws_fhss_config *fhss, const struct ws_gener
 bool ws_ie_validate_schedule(struct ws_fhss_config *fhss, const struct ws_generic_channel_info *schedule);
 bool ws_ie_validate_us(struct ws_fhss_config *fhss, const struct iobuf_read *ie_wp, struct ws_us_ie *ie_us);
 bool ws_ie_validate_bs(struct ws_fhss_config *fhss, const struct iobuf_read *ie_wp, struct ws_bs_ie *ie_bs);
+bool ws_ie_validate_lcp(struct ws_fhss_config *fhss, const struct ws_lcp_ie *ie_lcp);
 bool ws_ie_validate_netname(const char *netname, const struct iobuf_read *ie_wp);
 bool ws_ie_validate_pan(const struct iobuf_read *ie_wp, struct ws_pan_ie *ie_pan);
 

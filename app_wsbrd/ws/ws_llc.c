@@ -22,6 +22,7 @@
 #include <inttypes.h>
 #include <errno.h>
 #include <math.h>
+#include "common/ws/ws_ie_validation.h"
 #include "common/ws/ws_mode_switch.h"
 #include "common/ws/ws_ie.h"
 #include "common/ws/ws_regdb.h"
@@ -53,7 +54,6 @@
 #include "6lowpan/mac/mpx_api.h"
 #include "ws/ws_common.h"
 #include "ws/ws_bootstrap.h"
-#include "ws/ws_ie_validation.h"
 
 #include "ws/ws_llc.h"
 
@@ -460,7 +460,7 @@ static void ws_llc_data_ffn_ind(struct net_if *net_if, const mcps_data_ind_t *da
     ieee802154_ie_find_payload(ie_ext->payloadIeList, ie_ext->payloadIeListLength, IEEE802154_IE_ID_WP, &ie_wp);
     has_us = ws_wp_nested_us_read(ie_wp.data, ie_wp.data_size, &ie_us);
 
-    if (has_us && !ws_ie_validate_us(&base->net_if->ws_info, &ie_us))
+    if (has_us && !ws_ie_validate_us(&base->net_if->ws_info.fhss_config, &ie_wp, &ie_us))
         return;
 
     add_neighbor = false;
@@ -549,7 +549,7 @@ static void ws_llc_data_lfn_ind(struct net_if *net_if, const mcps_data_ind_t *da
             TRACE(TR_DROP, "drop %-9s: missing LCP-IE required by LUS-IE", tr_ws_frame(WS_FT_DATA));
             return;
         }
-        if (!ws_ie_validate_lcp(&base->net_if->ws_info, &ie_lcp))
+        if (!ws_ie_validate_lcp(&base->net_if->ws_info.fhss_config, &ie_lcp))
             return;
     }
 
@@ -632,10 +632,10 @@ static void ws_llc_eapol_ffn_ind(struct net_if *net_if, const mcps_data_ind_t *d
 
     ieee802154_ie_find_payload(ie_ext->payloadIeList, ie_ext->payloadIeListLength, IEEE802154_IE_ID_WP, &ie_wp);
     has_us = ws_wp_nested_us_read(ie_wp.data, ie_wp.data_size, &ie_us);
-    if (has_us && !ws_ie_validate_us(&base->net_if->ws_info, &ie_us))
+    if (has_us && !ws_ie_validate_us(&base->net_if->ws_info.fhss_config, &ie_wp, &ie_us))
         return;
     has_bs = ws_wp_nested_bs_read(ie_wp.data, ie_wp.data_size, &ie_bs);
-    if (has_bs && !ws_ie_validate_bs(&base->net_if->ws_info, &ie_bs))
+    if (has_bs && !ws_ie_validate_bs(&base->net_if->ws_info.fhss_config, &ie_wp, &ie_bs))
         return;
 
     ws_neigh = ws_llc_neigh_fetch(base, data, WS_NR_ROLE_ROUTER);
@@ -711,7 +711,7 @@ static void ws_llc_eapol_lfn_ind(struct net_if *net_if, const mcps_data_ind_t *d
             TRACE(TR_DROP, "drop %-9s: missing LCP-IE required by LUS-IE", tr_ws_frame(WS_FT_EAPOL));
             return;
         }
-        if (!ws_ie_validate_lcp(&base->net_if->ws_info, &ie_lcp))
+        if (!ws_ie_validate_lcp(&base->net_if->ws_info.fhss_config, &ie_lcp))
             return;
     }
 

@@ -12,6 +12,7 @@
  * [1]: https://www.silabs.com/about-us/legal/master-software-license-agreement
  */
 #include <time.h>
+#include "common/ws/ws_ie_validation.h"
 #include "common/ws/ws_ie.h"
 #include "common/log.h"
 #include "common/rand.h"
@@ -24,7 +25,6 @@
 
 #include "ws/ws_pan_info_storage.h"
 #include "ws/ws_common.h"
-#include "ws/ws_ie_validation.h"
 #include "ws/ws_llc.h"
 
 #include "app/wsbr_cfg.h"
@@ -103,38 +103,39 @@ static bool ws_mngt_ie_us_validate(struct ws_info *ws_info,
                                    struct ws_us_ie *ie_us,
                                    uint8_t frame_type)
 {
-    // FIXME: see comment in ws_llc_mngt_ind
-    if (!ws_wp_nested_us_read(ie_ext->payloadIeList, ie_ext->payloadIeListLength, ie_us)) {
-        TRACE(TR_DROP, "drop %-9s: missing US-IE", tr_ws_frame(frame_type));
-        return false;
-    }
-    return ws_ie_validate_us(ws_info, ie_us);
+    struct iobuf_read ie_wp = {
+        // FIXME: see comment in ws_llc_mngt_ind
+        .data = ie_ext->payloadIeList,
+        .data_size = ie_ext->payloadIeListLength,
+    };
+
+    return ws_ie_validate_us(&ws_info->fhss_config, &ie_wp, ie_us);
 }
 
 static bool ws_mngt_ie_bs_validate(struct ws_info *ws_info,
                                    const struct mcps_data_rx_ie_list *ie_ext,
                                    struct ws_bs_ie *ie_bs, uint8_t frame_type)
 {
-    // FIXME: see comment in ws_llc_mngt_ind
-    if (!ws_wp_nested_bs_read(ie_ext->payloadIeList, ie_ext->payloadIeListLength, ie_bs)) {
-        TRACE(TR_DROP, "drop %-9s: missing BS-IE", tr_ws_frame(frame_type));
-        return false;
-    }
-    return ws_ie_validate_bs(ws_info, ie_bs);
+    struct iobuf_read ie_wp = {
+        // FIXME: see comment in ws_llc_mngt_ind
+        .data = ie_ext->payloadIeList,
+        .data_size = ie_ext->payloadIeListLength,
+    };
+
+    return ws_ie_validate_bs(&ws_info->fhss_config, &ie_wp, ie_bs);
 }
 
 static bool ws_mngt_ie_netname_validate(struct ws_info *ws_info,
                                         const struct mcps_data_rx_ie_list *ie_ext,
                                         uint8_t frame_type)
 {
-    struct ws_netname_ie ie_netname;
+    struct iobuf_read ie_wp = {
+        // FIXME: see comment in ws_llc_mngt_ind
+        .data = ie_ext->payloadIeList,
+        .data_size = ie_ext->payloadIeListLength,
+    };
 
-    // FIXME: see comment in ws_llc_mngt_ind
-    if (!ws_wp_nested_netname_read(ie_ext->payloadIeList, ie_ext->payloadIeListLength, &ie_netname)) {
-        TRACE(TR_DROP, "drop %-9s: missing NETNAME-IE", tr_ws_frame(frame_type));
-        return false;
-    }
-    return ws_ie_validate_netname(ws_info, &ie_netname);
+    return ws_ie_validate_netname(ws_info->network_name, &ie_wp);
 }
 
 static struct ws_neigh *ws_mngt_neigh_fetch(struct ws_info *ws_info, const uint8_t *mac64, uint8_t role)
@@ -431,7 +432,7 @@ void ws_mngt_lpas_analyze(struct ws_info *ws_info,
         TRACE(TR_DROP, "drop %-9s: missing LCP-IE required by LUS-IE", tr_ws_frame(WS_FT_LPAS));
         return;
     }
-    if (!ws_ie_validate_lcp(ws_info, &ie_lcp))
+    if (!ws_ie_validate_lcp(&ws_info->fhss_config, &ie_lcp))
         return;
     if (!ws_mngt_ie_netname_validate(ws_info, ie_ext, WS_FT_LPAS))
         return;
@@ -540,7 +541,7 @@ void ws_mngt_lpcs_analyze(struct ws_info *ws_info,
             TRACE(TR_DROP, "drop %-9s: missing LCP-IE required by LUS-IE", tr_ws_frame(WS_FT_LPCS));
             return;
         }
-        if (!ws_ie_validate_lcp(ws_info, &ie_lcp))
+        if (!ws_ie_validate_lcp(&ws_info->fhss_config, &ie_lcp))
             return;
     }
 

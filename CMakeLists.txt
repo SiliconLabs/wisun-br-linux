@@ -184,6 +184,7 @@ add_library(libwsbrd STATIC
     common/ws/etsi_apc.c
     common/ws/ws_ie.c
     common/ws/ws_ie_list.c
+    common/ws/ws_ie_validation.c
     common/ws/ws_mode_switch.c
     common/ws/ws_neigh.c
     common/ws/ws_etx.c
@@ -236,7 +237,6 @@ add_library(libwsbrd STATIC
     app_wsbrd/ws/ws_bootstrap.c
     app_wsbrd/ws/ws_bootstrap_6lbr.c
     app_wsbrd/ws/ws_common.c
-    app_wsbrd/ws/ws_ie_validation.c
     app_wsbrd/ws/ws_llc.c
     app_wsbrd/ws/ws_mngt.c
     app_wsbrd/ipv6/icmpv6.c

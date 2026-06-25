@@ -101,6 +101,15 @@ bool ws_ie_validate_bs(struct ws_fhss_config *fhss, const struct iobuf_read *ie_
     return ws_ie_validate_schedule(fhss, &ie_bs->chan_plan);
 }
 
+bool ws_ie_validate_lcp(struct ws_fhss_config *fhss, const struct ws_lcp_ie *ie_lcp)
+{
+    if (ie_lcp->chan_plan.channel_plan != 2) {
+        TRACE(TR_DROP, "drop %-9s: LCP-IE channel plan invalid", "15.4");
+        return false;
+    }
+    return ws_ie_validate_schedule(fhss, &ie_lcp->chan_plan);
+}
+
 bool ws_ie_validate_netname(const char *netname, const struct iobuf_read *ie_wp)
 {
     struct ws_netname_ie ie_netname;
