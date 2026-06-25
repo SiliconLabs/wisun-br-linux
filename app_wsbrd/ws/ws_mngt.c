@@ -395,6 +395,11 @@ void ws_mngt_lpas_analyze(struct ws_info *ws_info,
                           const struct mcps_data_ind *data,
                           const struct mcps_data_rx_ie_list *ie_ext)
 {
+    struct iobuf_read ie_wp = {
+        // FIXME: see comment in ws_llc_mngt_ind
+        .data = ie_ext->payloadIeList,
+        .data_size = ie_ext->payloadIeListLength,
+    };
     struct ws_neigh *ws_neigh;
     struct ws_lutt_ie ie_lutt;
     struct ws_lus_ie ie_lus;
@@ -419,6 +424,12 @@ void ws_mngt_lpas_analyze(struct ws_info *ws_info,
         TRACE(TR_DROP, "drop %-9s: missing LUS-IE", tr_ws_frame(WS_FT_LPAS));
         return;
     }
+    if (ie_lus.channel_plan_tag == WS_CHAN_PLAN_TAG_CURRENT) {
+        TRACE(TR_DROP, "drop %-9s: invalid LUS-IE tag", tr_ws_frame(WS_FT_LPAS));
+        return;
+    }
+    if (!ws_ie_validate_lus(&ws_info->fhss_config, &ie_lus, &ie_wp, &ie_lcp))
+        return;
     if (!ws_wh_nr_read(ie_ext->headerIeList, ie_ext->headerIeListLength, &ie_nr)) {
         TRACE(TR_DROP, "drop %-9s: missing NR-IE", tr_ws_frame(WS_FT_LPAS));
         return;
@@ -427,13 +438,6 @@ void ws_mngt_lpas_analyze(struct ws_info *ws_info,
         TRACE(TR_DROP, "drop %-9s: missing LND-IE", tr_ws_frame(WS_FT_LPAS));
         return;
     }
-    // FIXME: see comment in ws_llc_mngt_ind
-    if (!ws_wp_nested_lcp_read(ie_ext->payloadIeList, ie_ext->payloadIeListLength, ie_lus.channel_plan_tag, &ie_lcp)) {
-        TRACE(TR_DROP, "drop %-9s: missing LCP-IE required by LUS-IE", tr_ws_frame(WS_FT_LPAS));
-        return;
-    }
-    if (!ws_ie_validate_lcp(&ws_info->fhss_config, &ie_lcp))
-        return;
     if (!ws_mngt_ie_netname_validate(ws_info, ie_ext, WS_FT_LPAS))
         return;
 
@@ -517,6 +521,11 @@ void ws_mngt_lpcs_analyze(struct ws_info *ws_info,
                           const struct mcps_data_ind *data,
                           const struct mcps_data_rx_ie_list *ie_ext)
 {
+    struct iobuf_read ie_wp = {
+        // FIXME: see comment in ws_llc_mngt_ind
+        .data = ie_ext->payloadIeList,
+        .data_size = ie_ext->payloadIeListLength,
+    };
     struct ws_neigh *ws_neigh;
     struct ws_lutt_ie ie_lutt;
     struct ws_lus_ie ie_lus;
@@ -531,19 +540,10 @@ void ws_mngt_lpcs_analyze(struct ws_info *ws_info,
     if (!ws_mngt_ie_netname_validate(ws_info, ie_ext, WS_FT_LPCS))
         return;
 
-    // TODO: Factorize this code with EAPOL and MPX LFN indication
     has_lus = ws_wh_lus_read(ie_ext->headerIeList, ie_ext->headerIeListLength, &ie_lus);
-    has_lcp = false;
-    if (has_lus && ie_lus.channel_plan_tag != WS_CHAN_PLAN_TAG_CURRENT) {
-        has_lcp = ws_wp_nested_lcp_read(ie_ext->headerIeList, ie_ext->headerIeListLength,
-                                        ie_lus.channel_plan_tag, &ie_lcp);
-        if (!has_lcp) {
-            TRACE(TR_DROP, "drop %-9s: missing LCP-IE required by LUS-IE", tr_ws_frame(WS_FT_LPCS));
-            return;
-        }
-        if (!ws_ie_validate_lcp(&ws_info->fhss_config, &ie_lcp))
-            return;
-    }
+    if (has_lus && !ws_ie_validate_lus(&ws_info->fhss_config, &ie_lus, &ie_wp, &ie_lcp))
+        return;
+    has_lcp = has_lus && ie_lus.channel_plan_tag != WS_CHAN_PLAN_TAG_CURRENT;
 
     ws_neigh = ws_neigh_get(&ws_info->neighbor_storage, &EUI64_FROM_BUF(data->SrcAddr));
     if (!ws_neigh) {

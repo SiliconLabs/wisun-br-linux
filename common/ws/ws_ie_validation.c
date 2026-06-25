@@ -105,10 +105,24 @@ bool ws_ie_validate_bs(const struct ws_fhss_config *fhss,
     return ws_ie_validate_schedule(fhss, &ie_bs->chan_plan);
 }
 
-bool ws_ie_validate_lcp(const struct ws_fhss_config *fhss, const struct ws_lcp_ie *ie_lcp)
+bool ws_ie_validate_lus(const struct ws_fhss_config *fhss,
+                        const struct ws_lus_ie *ie_lus,
+                        const struct iobuf_read *ie_wp,
+                        struct ws_lcp_ie *ie_lcp)
 {
+    if (!ie_lus->listen_interval) {
+        TRACE(TR_DROP, "drop %-9s: invalid LUS-IE interval", "15.4");
+        return false;
+    }
+    if (ie_lus->channel_plan_tag == WS_CHAN_PLAN_TAG_CURRENT)
+        return true;
+    if (!ws_wp_nested_lcp_read(ie_wp->data, ie_wp->data_size,
+                               ie_lus->channel_plan_tag, ie_lcp)) {
+        TRACE(TR_DROP, "drop %-9s: missing LCP-IE", "15.4");
+        return false;
+    }
     if (ie_lcp->chan_plan.channel_plan != 2) {
-        TRACE(TR_DROP, "drop %-9s: LCP-IE channel plan invalid", "15.4");
+        TRACE(TR_DROP, "drop %-9s: invalid LCP-IE chan plan", "15.4");
         return false;
     }
     return ws_ie_validate_schedule(fhss, &ie_lcp->chan_plan);

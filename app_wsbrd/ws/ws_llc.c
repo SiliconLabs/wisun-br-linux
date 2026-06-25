@@ -541,17 +541,10 @@ static void ws_llc_data_lfn_ind(struct net_if *net_if, const mcps_data_ind_t *da
     // TODO: Factorize this code with LPCS and EAPOL LFN indication
     has_lus = ws_wh_lus_read(ie_ext->headerIeList, ie_ext->headerIeListLength, &ie_lus);
     ieee802154_ie_find_payload(ie_ext->payloadIeList, ie_ext->payloadIeListLength, IEEE802154_IE_ID_WP, &ie_wp);
-    has_lcp = false;
-    if (has_lus && ie_lus.channel_plan_tag != WS_CHAN_PLAN_TAG_CURRENT) {
-        has_lcp = ws_wp_nested_lcp_read(ie_ext->headerIeList, ie_ext->headerIeListLength,
-                                        ie_lus.channel_plan_tag, &ie_lcp);
-        if (!has_lcp) {
-            TRACE(TR_DROP, "drop %-9s: missing LCP-IE required by LUS-IE", tr_ws_frame(WS_FT_DATA));
-            return;
-        }
-        if (!ws_ie_validate_lcp(&base->net_if->ws_info.fhss_config, &ie_lcp))
-            return;
-    }
+    if (has_lus && !ws_ie_validate_lus(&base->net_if->ws_info.fhss_config,
+                                       &ie_lus, &ie_wp, &ie_lcp))
+        return;
+    has_lcp = has_lus && ie_lus.channel_plan_tag != WS_CHAN_PLAN_TAG_CURRENT;
 
     ws_neigh = ws_neigh_get(&base->net_if->ws_info.neighbor_storage,
                             &EUI64_FROM_BUF(data->SrcAddr));
@@ -702,18 +695,10 @@ static void ws_llc_eapol_lfn_ind(struct net_if *net_if, const mcps_data_ind_t *d
 
     has_lus = ws_wh_lus_read(ie_ext->headerIeList, ie_ext->headerIeListLength, &ie_lus);
     ieee802154_ie_find_payload(ie_ext->payloadIeList, ie_ext->payloadIeListLength, IEEE802154_IE_ID_WP, &ie_wp);
-    has_lcp = false;
-    // TODO: Factorize this code with LPCS and MPX LFN indication
-    if (has_lus && ie_lus.channel_plan_tag != WS_CHAN_PLAN_TAG_CURRENT) {
-        has_lcp = ws_wp_nested_lcp_read(ie_ext->headerIeList, ie_ext->headerIeListLength,
-                                        ie_lus.channel_plan_tag, &ie_lcp);
-        if (!has_lcp) {
-            TRACE(TR_DROP, "drop %-9s: missing LCP-IE required by LUS-IE", tr_ws_frame(WS_FT_EAPOL));
-            return;
-        }
-        if (!ws_ie_validate_lcp(&base->net_if->ws_info.fhss_config, &ie_lcp))
-            return;
-    }
+    if (has_lus && !ws_ie_validate_lus(&base->net_if->ws_info.fhss_config,
+                                       &ie_lus, &ie_wp, &ie_lcp))
+        return;
+    has_lcp = has_lus && ie_lus.channel_plan_tag != WS_CHAN_PLAN_TAG_CURRENT;
 
     ws_neigh = ws_llc_neigh_fetch(base, data, WS_NR_ROLE_LFN);
     if (!ws_neigh)
