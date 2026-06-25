@@ -394,8 +394,6 @@ void ws_mngt_lpas_analyze(struct ws_info *ws_info,
                           const struct mcps_data_ind *data,
                           const struct mcps_data_rx_ie_list *ie_ext)
 {
-    int fixed_channel = ws_chan_mask_get_fixed(ws_info->fhss_config.uc_chan_mask);
-    uint8_t chan_func = (fixed_channel < 0) ? WS_CHAN_FUNC_DH1CF : WS_CHAN_FUNC_FIXED;
     struct ws_neigh *ws_neigh;
     struct ws_lutt_ie ie_lutt;
     struct ws_lus_ie ie_lus;
@@ -431,10 +429,6 @@ void ws_mngt_lpas_analyze(struct ws_info *ws_info,
     // FIXME: see comment in ws_llc_mngt_ind
     if (!ws_wp_nested_lcp_read(ie_ext->payloadIeList, ie_ext->payloadIeListLength, ie_lus.channel_plan_tag, &ie_lcp)) {
         TRACE(TR_DROP, "drop %-9s: missing LCP-IE required by LUS-IE", tr_ws_frame(WS_FT_LPAS));
-        return;
-    }
-    if (ie_lcp.chan_plan.channel_function != chan_func) {
-        TRACE(TR_DROP, "drop %-9s: LUS-IE/LCP-IE channel function mismatch", tr_ws_frame(WS_FT_LPAS));
         return;
     }
     if (!ws_ie_validate_lcp(ws_info, &ie_lcp))
