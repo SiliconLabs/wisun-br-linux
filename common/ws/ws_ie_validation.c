@@ -18,7 +18,8 @@
 
 #include "ws_ie_validation.h"
 
-bool ws_ie_validate_chan_plan(struct ws_fhss_config *fhss, const struct ws_generic_channel_info *schedule)
+bool ws_ie_validate_chan_plan(const struct ws_fhss_config *fhss,
+                              const struct ws_generic_channel_info *schedule)
 {
     const struct ws_channel_plan_zero *plan0 = &schedule->plan.zero;
     const struct ws_channel_plan_one *plan1 = &schedule->plan.one;
@@ -46,7 +47,8 @@ bool ws_ie_validate_chan_plan(struct ws_fhss_config *fhss, const struct ws_gener
            parms->chan_spacing == fhss->chan_params->chan_spacing;
 }
 
-bool ws_ie_validate_schedule(struct ws_fhss_config *fhss, const struct ws_generic_channel_info *schedule)
+bool ws_ie_validate_schedule(const struct ws_fhss_config *fhss,
+                             const struct ws_generic_channel_info *schedule)
 {
     if (!ws_ie_validate_chan_plan(fhss, schedule)) {
         TRACE(TR_DROP, "drop %-9s: invalid channel plan", "15.4");
@@ -79,7 +81,8 @@ bool ws_ie_validate_schedule(struct ws_fhss_config *fhss, const struct ws_generi
     return true;
 }
 
-bool ws_ie_validate_us(struct ws_fhss_config *fhss, const struct iobuf_read *ie_wp, struct ws_us_ie *ie_us)
+bool ws_ie_validate_us(const struct ws_fhss_config *fhss,
+                       const struct iobuf_read *ie_wp, struct ws_us_ie *ie_us)
 {
     if (!ws_wp_nested_us_read(ie_wp->data, ie_wp->data_size, ie_us)) {
         TRACE(TR_DROP, "drop %-9s: missing US-IE", "15.4");
@@ -92,7 +95,8 @@ bool ws_ie_validate_us(struct ws_fhss_config *fhss, const struct iobuf_read *ie_
     return ws_ie_validate_schedule(fhss, &ie_us->chan_plan);
 }
 
-bool ws_ie_validate_bs(struct ws_fhss_config *fhss, const struct iobuf_read *ie_wp, struct ws_bs_ie *ie_bs)
+bool ws_ie_validate_bs(const struct ws_fhss_config *fhss,
+                       const struct iobuf_read *ie_wp, struct ws_bs_ie *ie_bs)
 {
     if (!ws_wp_nested_bs_read(ie_wp->data, ie_wp->data_size, ie_bs)) {
         TRACE(TR_DROP, "drop %-9s: missing BS-IE", "15.4");
@@ -101,7 +105,7 @@ bool ws_ie_validate_bs(struct ws_fhss_config *fhss, const struct iobuf_read *ie_
     return ws_ie_validate_schedule(fhss, &ie_bs->chan_plan);
 }
 
-bool ws_ie_validate_lcp(struct ws_fhss_config *fhss, const struct ws_lcp_ie *ie_lcp)
+bool ws_ie_validate_lcp(const struct ws_fhss_config *fhss, const struct ws_lcp_ie *ie_lcp)
 {
     if (ie_lcp->chan_plan.channel_plan != 2) {
         TRACE(TR_DROP, "drop %-9s: LCP-IE channel plan invalid", "15.4");
