@@ -30,7 +30,8 @@ bool ws_ie_validate_chan_plan(const struct ws_fhss_config *fhss,
 
     if (schedule->channel_plan == 1)
         return plan1->ch0 * 1000      == fhss->chan_params->chan0_freq &&
-               plan1->channel_spacing == ws_regdb_chan_spacing_id(fhss->chan_params->chan_spacing);
+               plan1->channel_spacing == ws_regdb_chan_spacing_id(fhss->chan_params->chan_spacing) &&
+               plan1->number_of_channel <= fhss->chan_params->chan_count;
     if (schedule->channel_plan == 0)
         parms = ws_regdb_chan_params(plan0->regulatory_domain,
                                      0, plan0->operating_class);
