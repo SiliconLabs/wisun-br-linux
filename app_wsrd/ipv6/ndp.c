@@ -416,6 +416,7 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
 {
     struct in6_addr src_linklocal = ipv6_prefix_linklocal;
     const struct ndp_opt_earo *aro;
+    const struct in6_addr *addr;
     struct ipv6_neigh *nce;
     struct eui64 eui64;
 
@@ -429,10 +430,14 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
      *   RFC 6775 4.1. Address Registration Option
      * [...] the address that is to be registered MUST be the IPv6 source
      * address of the NS message.
+     *   RFC 8505 5.5. Registering the Target Address
+     * [...] the Registered Address is found in the Target Address field of the
+     * NS and NA messages as opposed to the Source Address field.
      */
-    if (!IN6_IS_ADDR_UC_GLOBAL(src)) {
-        TRACE(TR_DROP, "drop %-9s: unsupported src=%s",
-              "ns(aro)", tr_ipv6(src->s6_addr));
+    addr = ndp_is_earo(aro) ? ns_target : src;
+    if (!IN6_IS_ADDR_UC_GLOBAL(addr)) {
+        TRACE(TR_DROP, "drop %-9s: unsupported addr=%s",
+              "ns(aro)", tr_ipv6(addr->s6_addr));
         return -ENOTSUP;
     }
 
@@ -450,11 +455,11 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
      * the router creates (if it didn't exist) or updates (otherwise) an NCE
      * for the IPv6 source address of the NS.
      */
-    nce = ipv6_neigh_fetch(ipv6, src, &eui64);
+    nce = ipv6_neigh_fetch(ipv6, addr, &eui64);
     timer_start_rel(&ipv6->timer_group, &nce->aro_lifetime,
                     (uint64_t)ntohs(aro->lifetime_minutes) * 60 * 1000);
     TRACE(TR_NEIGH_IPV6, "neigh-ipv6 aro %s set lifetime=%umin",
-          tr_ipv6(src->s6_addr), (int)(timer_duration_ms(&nce->aro_lifetime) / 1000 / 60));
+          tr_ipv6(addr->s6_addr), (int)(timer_duration_ms(&nce->aro_lifetime) / 1000 / 60));
     // NOTE: Parent will be discarded during parent selection as it is a child
     if (nce->rpl && nce->rpl->path_ctl) {
         WARN("discard child from parent set");
