@@ -173,10 +173,9 @@ void parse_commandline(struct dc_cfg *config, int argc, char *argv[])
     if (config->list_rf_configs)
         return;
     ws_regdb_cfg_check(&config->ws_regdb);
-    if (!config->ws_regdb.chan0_freq_hz) {
-        if (memzcmp(config->ws_custom_allowed_channels, sizeof(config->ws_custom_allowed_channels)))
-            FATAL(1, "\"custom_allowed_channels\" can only be used with custom channel plan");
-    }
+    if (!config->ws_regdb.chan0_freq_hz &&
+        memzcmp(config->ws_custom_allowed_channels, sizeof(config->ws_custom_allowed_channels)))
+        FATAL(1, "\"custom_allowed_channels\" can only be used with custom channel plan");
     if (memzcmp(config->target_id, sizeof(config->target_id)) && !eui64_is_bc(&config->target_eui64))
         FATAL(1, "\"target_id\" and \"target_eui64\" are mutually exclusive");
     if (memzcmp(config->target_id, sizeof(config->target_id)) && memzcmp(config->target_pmk, sizeof(config->target_pmk)))
