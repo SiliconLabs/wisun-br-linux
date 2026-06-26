@@ -579,6 +579,8 @@ int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
         BUG_ON(req->ack_req);
         neigh = NULL;
         break;
+    default:
+        BUG();
     }
 
     frame_ctx = ws_if_frame_ctx_new(ws, req->frame_type, hdr.key_index);
