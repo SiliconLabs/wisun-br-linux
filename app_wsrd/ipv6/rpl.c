@@ -427,6 +427,8 @@ static void rpl_send_dao(struct ipv6_ctx *ipv6, uint8_t path_lifetime)
     struct rpl_opt_transit transit;
     struct rpl_opt_target target;
     struct in6_addr dodag_id;
+    struct ipv6_neigh *nce;
+    uint64_t rpl_unit_ms;
     struct rpl_dao dao;
 
     rpl_get_parents(ipv6, parents);
@@ -466,6 +468,26 @@ static void rpl_send_dao(struct ipv6_ctx *ipv6, uint8_t path_lifetime)
         transit.path_seq      = ipv6->rpl.path_seq;
         transit.path_lifetime = path_lifetime;
         transit.parent_addr   = parents[i]->gua;
+        rpl_opt_push(&iobuf, RPL_OPT_TRANSIT, &transit, sizeof(transit));
+    }
+
+    // Wi-SUN FAN 1.1 6.2.3.1.4.2 LFN Neighbor Discovery
+    rpl_unit_ms = ntohs(parents[0]->rpl->config.lifetime_unit_s) * 1000;
+    SLIST_FOREACH(nce, &ipv6->neigh_cache, link) {
+        if (nce->tid < 0)
+            continue;
+
+        memset(&target, 0, sizeof(target));
+        target.prefix_len = 128;
+        target.prefix     = nce->gua;
+        rpl_opt_push(&iobuf, RPL_OPT_TARGET, &target, sizeof(target));
+
+        memset(&transit, 0, sizeof(transit));
+        transit.flags         = RPL_MASK_OPT_TRANSIT_E;
+        transit.path_ctl      = RPL_PATH_CTL_PREFERRED;
+        transit.path_seq      = nce->tid;
+        transit.path_lifetime = timer_duration_ms(&nce->aro_lifetime) / rpl_unit_ms;
+        transit.parent_addr   = ipv6->dhcp.iaaddr.ipv6;
         rpl_opt_push(&iobuf, RPL_OPT_TRANSIT, &transit, sizeof(transit));
     }
 

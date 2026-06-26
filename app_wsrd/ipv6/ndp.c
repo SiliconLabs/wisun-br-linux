@@ -490,6 +490,18 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
             return -EPERM;
         }
     }
+
+    if (ndp_is_earo(aro)) {
+        // NOTE: Make sure that the LFN is included in the latest DAO
+        if (nce->tid < 0 && !rfc8415_txalg_stopped(&ipv6->rpl.dao_txalg))
+            rfc8415_txalg_stop(&ipv6->rpl.dao_txalg);
+        nce->tid = aro->tid;
+        rpl_start_dao(ipv6);
+    } else {
+        WARN_ON(nce->tid >= 0, "recv ns(aro) after ns(earo)");
+        nce->tid = -1;
+    }
+
     return 0;
 }
 
@@ -812,6 +824,7 @@ struct ipv6_neigh *ipv6_neigh_fetch(struct ipv6_ctx *ipv6,
     neigh->aro_lifetime.callback = ipv6_neigh_aro_expire;
     neigh->own_aro_timer.callback = ipv6_own_aro_refresh;
     neigh->ns_handle = -1;
+    neigh->tid = -1;
     TRACE(TR_NEIGH_IPV6, "neigh-ipv6 add %s eui64=%s",
           tr_ipv6(neigh->gua.s6_addr), tr_eui64(neigh->eui64.u8));
     ipv6_nud_set_state(ipv6, neigh, IPV6_NUD_REACHABLE);

@@ -75,6 +75,7 @@ struct ipv6_neigh {
     int  ns_handle;
     bool ns_has_aro;
 
+    int tid; // -1 if not set
     struct rpl_neigh *rpl;
 
     SLIST_ENTRY(ipv6_neigh) link;
