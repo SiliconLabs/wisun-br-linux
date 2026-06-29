@@ -64,6 +64,26 @@ static void ndp_opt_push(struct pktbuf *pktbuf, uint8_t type,
     pktbuf_push_tail(pktbuf, buf, buf_len);
 }
 
+static const struct nd_opt_hdr *ndp_opt_find(const void *opts, size_t opts_len, uint8_t type)
+{
+    const struct nd_opt_hdr *hdr;
+    struct iobuf_read iobuf = {
+        .data = opts,
+        .data_size = opts_len,
+    };
+
+    while (iobuf_remaining_size(&iobuf) >= sizeof(struct nd_opt_hdr)) {
+        hdr = (const struct nd_opt_hdr *)iobuf_ptr(&iobuf);
+        if (!hdr->nd_opt_len)
+            return NULL;
+        if (!iobuf_pop_data_ptr(&iobuf, hdr->nd_opt_len * 8))
+            return NULL;
+        if (hdr->nd_opt_type == type)
+            return hdr;
+    }
+    return NULL;
+}
+
 static void ipv6_send_na_aro(struct ipv6_ctx *ipv6,
                              const struct in6_addr *dst,
                              const struct in6_addr *target,
@@ -495,28 +515,19 @@ void ipv6_recv_ns(struct ipv6_ctx *ipv6,
         return;
     }
 
-    while (iobuf_remaining_size(&iobuf)) {
-        opt = iobuf_pop_data_ptr(&iobuf, sizeof(struct nd_opt_hdr));
-        if (!opt || !opt->nd_opt_len ||
-            !iobuf_pop_data_ptr(&iobuf, opt->nd_opt_len * 8 - sizeof(struct nd_opt_hdr))) {
-            TRACE(TR_DROP, "drop %-9s: malformed packet", "ns");
-            return;
-        }
-        switch (opt->nd_opt_type) {
-        case NDP_OPT_ARO:
-            ipv6_recv_ns_aro(ipv6, opt + 1, opt->nd_opt_len * 8 - sizeof(struct nd_opt_hdr), src, &ns->nd_ns_target);
-            break;
-        /*
-         *   Wi-SUN FAN 1.1v09 6.2.3.1.4.1 FFN Neighbor Discovery
-         * An FFN MUST NOT implement Neighbor Solicitation with the Source
-         * Link-Layer Address Option (SLLAO)
-         */
-        case ND_OPT_SOURCE_LINKADDR:
-        default:
-            TRACE(TR_IGNORE, "ignore %-9s: unsupported opt=%u", "ns", opt->nd_opt_type);
-            continue;
-        }
-    }
+    opt = ndp_opt_find(iobuf_ptr(&iobuf), iobuf_remaining_size(&iobuf), NDP_OPT_ARO);
+    if (opt)
+        ipv6_recv_ns_aro(ipv6, (const struct ndp_opt_earo *)(opt + 1),
+                         opt->nd_opt_len * 8 - sizeof(struct nd_opt_hdr),
+                         src, &ns->nd_ns_target);
+
+    /*
+     *   Wi-SUN FAN 1.1v09 6.2.3.1.4.1 FFN Neighbor Discovery
+     * An FFN MUST NOT implement Neighbor Solicitation with the Source
+     * Link-Layer Address Option (SLLAO)
+     */
+    if (ndp_opt_find(iobuf_ptr(&iobuf), iobuf_remaining_size(&iobuf), ND_OPT_SOURCE_LINKADDR))
+        TRACE(TR_IGNORE, "ignore %-9s: unsupported opt=sllao", "ns");
 }
 
 static void ipv6_recv_na_aro(struct ipv6_ctx *ipv6, const struct nd_neighbor_advert *na,
