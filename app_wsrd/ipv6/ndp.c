@@ -519,9 +519,20 @@ void ipv6_recv_ns(struct ipv6_ctx *ipv6,
         return;
     }
 
-    // RFC 4861 7.2.3. Receipt of Neighbor Solicitations
+    /*
+     *   RFC 4861 7.2.3. Receipt of Neighbor Solicitations
+     * The Target Address is a "valid" unicast or anycast address assigned to
+     * the receiving interface [...]
+     *   RFC 8505 5.5. Registering the Target Address
+     * [...] this specification changes the behavior of the 6LN and the 6LR so
+     * that the Registered Address is found in the Target Address field of the
+     * NS and NA messages as opposed to the Source Address field.
+     *
+     * NOTE: Disable the target address check when there is an EARO.
+     */
     ipv6_addr_conv_iid_eui64(addr_linklocal.s6_addr + 8, ipv6->eui64.u8);
-    if (!IN6_ARE_ADDR_EQUAL(&ns->nd_ns_target, &ipv6->dhcp.iaaddr.ipv6) &&
+    if (!(aro && ndp_is_earo(aro)) &&
+        !IN6_ARE_ADDR_EQUAL(&ns->nd_ns_target, &ipv6->dhcp.iaaddr.ipv6) &&
         !IN6_ARE_ADDR_EQUAL(&ns->nd_ns_target, &addr_linklocal)) {
         TRACE(TR_DROP, "drop %-9s: invalid target=%s", tr_ns, tr_ipv6(ns->nd_ns_target.s6_addr));
         return;
