@@ -492,18 +492,30 @@ void ipv6_recv_ns(struct ipv6_ctx *ipv6,
 {
     struct in6_addr addr_linklocal = ipv6_prefix_linklocal;
     const struct nd_neighbor_solicit *ns;
+    const struct ndp_opt_earo *aro;
     const struct nd_opt_hdr *opt;
     struct iobuf_read iobuf = {
         .data      = buf,
         .data_size = buf_len,
     };
+    const char *tr_ns;
 
-    TRACE(TR_ICMP, "rx-icmp %-9s src=%s", "ns", tr_ipv6(src->s6_addr));
+    ns = iobuf_pop_data_ptr(&iobuf, sizeof(struct nd_neighbor_solicit));
+    opt = ndp_opt_find(iobuf_ptr(&iobuf), iobuf_remaining_size(&iobuf), NDP_OPT_ARO);
+    aro = opt ? (const struct ndp_opt_earo *)(opt + 1) : NULL;
+
+    if (!aro)
+        tr_ns = "ns";
+    else if (ndp_is_earo(aro))
+        tr_ns = "ns(earo)";
+    else
+        tr_ns = "ns(aro)";
+
+    TRACE(TR_ICMP, "rx-icmp %-9s src=%s", tr_ns, tr_ipv6(src->s6_addr));
 
     // RFC 4861 7.1.1. Validation of Neighbor Solicitations
-    ns = iobuf_pop_data_ptr(&iobuf, sizeof(struct nd_neighbor_solicit));
     if (!ns || ns->nd_ns_code != 0 || IN6_IS_ADDR_MULTICAST(&ns->nd_ns_target)) {
-        TRACE(TR_DROP, "drop %-9s: malformed packet", "ns");
+        TRACE(TR_DROP, "drop %-9s: malformed packet", tr_ns);
         return;
     }
 
@@ -511,13 +523,12 @@ void ipv6_recv_ns(struct ipv6_ctx *ipv6,
     ipv6_addr_conv_iid_eui64(addr_linklocal.s6_addr + 8, ipv6->eui64.u8);
     if (!IN6_ARE_ADDR_EQUAL(&ns->nd_ns_target, &ipv6->dhcp.iaaddr.ipv6) &&
         !IN6_ARE_ADDR_EQUAL(&ns->nd_ns_target, &addr_linklocal)) {
-        TRACE(TR_DROP, "drop %-9s: invalid target=%s", "ns", tr_ipv6(ns->nd_ns_target.s6_addr));
+        TRACE(TR_DROP, "drop %-9s: invalid target=%s", tr_ns, tr_ipv6(ns->nd_ns_target.s6_addr));
         return;
     }
 
-    opt = ndp_opt_find(iobuf_ptr(&iobuf), iobuf_remaining_size(&iobuf), NDP_OPT_ARO);
-    if (opt)
-        ipv6_recv_ns_aro(ipv6, (const struct ndp_opt_earo *)(opt + 1),
+    if (aro)
+        ipv6_recv_ns_aro(ipv6, aro,
                          opt->nd_opt_len * 8 - sizeof(struct nd_opt_hdr),
                          src, &ns->nd_ns_target);
 
@@ -527,7 +538,7 @@ void ipv6_recv_ns(struct ipv6_ctx *ipv6,
      * Link-Layer Address Option (SLLAO)
      */
     if (ndp_opt_find(iobuf_ptr(&iobuf), iobuf_remaining_size(&iobuf), ND_OPT_SOURCE_LINKADDR))
-        TRACE(TR_IGNORE, "ignore %-9s: unsupported opt=sllao", "ns");
+        TRACE(TR_IGNORE, "ignore %-9s: unsupported opt=sllao", tr_ns);
 }
 
 static void ipv6_recv_na_aro(struct ipv6_ctx *ipv6, const struct nd_neighbor_advert *na,
