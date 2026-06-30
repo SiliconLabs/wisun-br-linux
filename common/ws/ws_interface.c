@@ -624,6 +624,24 @@ void ws_if_send_lpc(struct ws_ctx *ws, struct eui64 *dst)
     ws_if_send(ws, &req);
 }
 
+void ws_if_send_lts(struct ws_ctx *ws)
+{
+    struct ws_req req = {
+        // Wi-SUN FAN 1.1v11 6.3.2.1.13 LFN Time Sync Frame
+        .dst        = EUI64_BC,
+        .pan_id     = UINT16_MAX,
+        .sec_level  = IEEE802154_SEC_LEVEL_ENC_MIC64,
+        // Wi-SUN FAN 1.1v11 6.3.2.3.5.2 Frames for FFN-LFN Messaging
+        .wh_ies.utt = true,
+        .wh_ies.lbt = true,
+        .wh_ies.bt  = true,
+        .frame_type = WS_FT_LTS,
+        .fhss_type  = HIF_FHSS_TYPE_LFN_BC,
+    };
+
+    ws_if_send(ws, &req);
+}
+
 int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
 {
     const bool is_lfn = (req->fhss_type == HIF_FHSS_TYPE_LFN_UC ||

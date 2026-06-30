@@ -228,6 +228,7 @@ struct wsrd g_wsrd = {
     .pc_tkl.cfg         = &g_wsrd.config.disc_cfg,
     .pc_tkl.debug_name  = "pc",
     .pc_tkl.on_transmit = ws_on_send_pc,
+    .lts_timer.callback = ws_on_send_lts,
     .pan_selection_timer.callback = ws_on_pan_selection_timer_timeout,
 
     // Arbitrary parameters

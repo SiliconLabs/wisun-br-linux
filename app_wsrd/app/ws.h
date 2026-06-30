@@ -37,6 +37,7 @@ void ws_on_send_pas(struct trickle *tkl, struct timer_group *group);
 void ws_on_send_pa(struct trickle *tkl, struct timer_group *group);
 void ws_on_send_pcs(struct trickle *tkl, struct timer_group *group);
 void ws_on_send_pc(struct trickle *tkl, struct timer_group *group);
+void ws_on_send_lts(struct timer_group *group,  struct timer_entry *timer);
 void ws_on_send_dis(struct rfc8415_txalg *txalg);
 
 void ws_set_pan_id(struct wsrd *wsrd, uint16_t pan_id);

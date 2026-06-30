@@ -117,14 +117,20 @@ void ws_start_lfn_bc(struct wsrd *wsrd)
                             wsrd->ws.fhss.bsi,
                             wsrd->ws.fhss.uc_chan_mask);
     }
-    // TODO: LFN Time Sync
+
+    timer_stop(NULL, &wsrd->lts_timer);
+    wsrd->lts_timer.period_ms = wsrd->ws.fhss.lfn_bc_sync_period *
+                                wsrd->ws.fhss.lfn_bc_interval;
+    if (wsrd->lts_timer.period_ms)
+        timer_start_rel(NULL, &wsrd->lts_timer, wsrd->lts_timer.period_ms);
 }
 
 void ws_stop_lfn_bc(struct wsrd *wsrd)
 {
     if (!version_older_than(wsrd->ws.rcp.version_api, 2, 20, 0))
         rcp_set_fhss_lfn_bc(&wsrd->ws.rcp, 0, 0, wsrd->ws.fhss.uc_chan_mask);
-    // TODO: LFN Time Sync
+
+    timer_stop(NULL, &wsrd->lts_timer);
 }
 
 void ws_set_pan_id(struct wsrd *wsrd, uint16_t pan_id)
@@ -1032,6 +1038,13 @@ void ws_on_send_pc(struct trickle *tkl, struct timer_group *group)
     struct wsrd *wsrd = container_of(tkl, struct wsrd, pc_tkl);
 
     ws_if_send_pc(&wsrd->ws);
+}
+
+void ws_on_send_lts(struct timer_group *group, struct timer_entry *timer)
+{
+    struct wsrd *wsrd = container_of(timer, struct wsrd, lts_timer);
+
+    ws_if_send_lts(&wsrd->ws);
 }
 
 static void ws_on_send_dis_insert_neigh(const struct ws_neigh *neighs[WS_RPL_DIS_UC_CAND_MAX],
