@@ -16,6 +16,7 @@
 
 #include "common/ws/eapol_relay.h"
 #include "common/ipv6/ipv6_addr.h"
+#include "common/sys_queue_extra.h"
 #include "common/dhcp_client.h"
 #include "common/version.h"
 #include "common/dbus.h"
@@ -238,6 +239,8 @@ static void join_state_5_enter(struct wsrd *wsrd)
 
 static void join_state_5_exit(struct wsrd *wsrd)
 {
+    struct ws_neigh *neigh, *tmp;
+
     BUG_ON(wsrd->ws.eapol_relay_fd < 0);
 
     /*
@@ -250,6 +253,10 @@ static void join_state_5_exit(struct wsrd *wsrd)
     trickle_stop(&wsrd->pa_tkl, NULL);
     trickle_stop(&wsrd->pc_tkl, NULL);
     timer_stop(&wsrd->ipv6.timer_group, &wsrd->ipv6.ncr_req_timer);
+
+    SLIST_FOREACH_SAFE(neigh, &wsrd->ws.neigh_table.neigh_list, link, tmp)
+        if (neigh->node_role == WS_NR_ROLE_LFN)
+            ws_neigh_del(&wsrd->ws.neigh_table, &neigh->eui64);
 }
 
 static void join_state_disconnecting_enter(struct wsrd *wsrd)
