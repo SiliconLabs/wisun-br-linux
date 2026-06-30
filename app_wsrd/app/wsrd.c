@@ -83,7 +83,7 @@ static void wsrd_on_neigh_add(struct ws_neigh_table *table, struct ws_neigh *nei
     // NOTE: Before join state 5, LFN neighbors may be added and immediately deleted.
     if (wsrd->state == WSRD_STATE_OPERATIONAL &&
         neigh->node_role == WS_NR_ROLE_LFN && ws_neigh_lfn_count(table) == 1)
-        ws_start_lfn_bc(&wsrd->ws);
+        ws_start_lfn_bc(wsrd);
 }
 
 static void wsrd_on_neigh_del(struct ws_neigh_table *table, struct ws_neigh *neigh)
@@ -92,7 +92,7 @@ static void wsrd_on_neigh_del(struct ws_neigh_table *table, struct ws_neigh *nei
 
     if (wsrd->state == WSRD_STATE_OPERATIONAL &&
         neigh->node_role == WS_NR_ROLE_LFN && !ws_neigh_lfn_count(table))
-        ws_stop_lfn_bc(&wsrd->ws);
+        ws_stop_lfn_bc(wsrd);
 }
 
 static void wsrd_on_dao_ack(struct ipv6_ctx *ipv6)

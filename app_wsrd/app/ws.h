@@ -25,8 +25,8 @@ struct ws_ind;
 struct wsrd;
 
 void ws_sync_fhss_bc(struct wsrd *wsrd, const struct ws_neigh *ws_neigh);
-void ws_start_lfn_bc(struct ws_ctx *ws);
-void ws_stop_lfn_bc(struct ws_ctx *ws);
+void ws_start_lfn_bc(struct wsrd *wsrd);
+void ws_stop_lfn_bc(struct wsrd *wsrd);
 
 void ws_on_recv_ind(struct ws_ctx *ws, struct ws_ind *ind);
 void ws_on_recv_cnf(struct ws_ctx *ws, struct ws_cnf *cnf);

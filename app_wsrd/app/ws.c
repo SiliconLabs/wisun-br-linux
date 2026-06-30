@@ -106,24 +106,24 @@ void ws_sync_fhss_bc(struct wsrd *wsrd, const struct ws_neigh *ws_neigh)
     memcpy(wsrd->ws.fhss.bc_chan_mask, ws_neigh->fhss.bc_channel_list, sizeof(wsrd->ws.fhss.bc_chan_mask));
 }
 
-void ws_start_lfn_bc(struct ws_ctx *ws)
+void ws_start_lfn_bc(struct wsrd *wsrd)
 {
-    if (ws->fhss.lfn_bc_interval ||
-        !version_older_than(ws->rcp.version_api, 2, 20, 0)) {
+    if (wsrd->ws.fhss.lfn_bc_interval ||
+        !version_older_than(wsrd->ws.rcp.version_api, 2, 20, 0)) {
         // NOTE: Use same BSI as for FFN broadcast.
         // NOTE: Use unicast mask for local exclusion and to reuse LCP-IE.
-        rcp_set_fhss_lfn_bc(&ws->rcp,
-                            ws->fhss.lfn_bc_interval,
-                            ws->fhss.bsi,
-                            ws->fhss.uc_chan_mask);
+        rcp_set_fhss_lfn_bc(&wsrd->ws.rcp,
+                            wsrd->ws.fhss.lfn_bc_interval,
+                            wsrd->ws.fhss.bsi,
+                            wsrd->ws.fhss.uc_chan_mask);
     }
     // TODO: LFN Time Sync
 }
 
-void ws_stop_lfn_bc(struct ws_ctx *ws)
+void ws_stop_lfn_bc(struct wsrd *wsrd)
 {
-    if (!version_older_than(ws->rcp.version_api, 2, 20, 0))
-        rcp_set_fhss_lfn_bc(&ws->rcp, 0, 0, ws->fhss.uc_chan_mask);
+    if (!version_older_than(wsrd->ws.rcp.version_api, 2, 20, 0))
+        rcp_set_fhss_lfn_bc(&wsrd->ws.rcp, 0, 0, wsrd->ws.fhss.uc_chan_mask);
     // TODO: LFN Time Sync
 }
 
@@ -460,7 +460,7 @@ static void ws_disable_lfn(struct wsrd *wsrd)
     }
 
     wsrd->ws.lfn_version = -1;
-    ws_stop_lfn_bc(&wsrd->ws);
+    ws_stop_lfn_bc(wsrd);
 
     if (ws_neigh_lfn_count(&wsrd->ws.neigh_table))
         WARN("disable LFN support");
@@ -511,7 +511,7 @@ static void ws_set_lbc(struct wsrd *wsrd, const struct ws_lbc_ie *lbc)
     wsrd->ws.fhss.lfn_bc_interval = lbc->lfn_broadcast_interval;
     wsrd->ws.fhss.lfn_bc_sync_period = lbc->broadcast_sync_period;
     if (ws_neigh_lfn_count(&wsrd->ws.neigh_table))
-        ws_start_lfn_bc(&wsrd->ws);
+        ws_start_lfn_bc(wsrd);
 }
 
 // Wi-SUN FAN 1.1v11 6.3.2.3.5.1 Frames for FFN-FFN Messaging
