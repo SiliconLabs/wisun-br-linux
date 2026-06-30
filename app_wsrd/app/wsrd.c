@@ -79,6 +79,20 @@ static void wsrd_on_neigh_add(struct ws_neigh_table *table, struct ws_neigh *nei
 
     for (int i = 0; i < ARRAY_SIZE(wsrd->supp.gtks); i++)
         neigh->frame_counter_min[i] = ws_gtk_installed(&wsrd->supp.gtks[i]) ? 0 : UINT32_MAX;
+
+    // NOTE: Before join state 5, LFN neighbors may be added and immediately deleted.
+    if (wsrd->state == WSRD_STATE_OPERATIONAL &&
+        neigh->node_role == WS_NR_ROLE_LFN && ws_neigh_lfn_count(table) == 1)
+        ws_start_lfn_bc(&wsrd->ws);
+}
+
+static void wsrd_on_neigh_del(struct ws_neigh_table *table, struct ws_neigh *neigh)
+{
+    struct wsrd *wsrd = container_of(table, struct wsrd, ws.neigh_table);
+
+    if (wsrd->state == WSRD_STATE_OPERATIONAL &&
+        neigh->node_role == WS_NR_ROLE_LFN && !ws_neigh_lfn_count(table))
+        ws_stop_lfn_bc(&wsrd->ws);
 }
 
 static void wsrd_on_dao_ack(struct ipv6_ctx *ipv6)
@@ -160,6 +174,7 @@ struct wsrd g_wsrd = {
     .ws.pan_version = -1,
     .ws.lfn_version = -1,
     .ws.neigh_table.on_add          = wsrd_on_neigh_add,
+    .ws.neigh_table.on_del          = wsrd_on_neigh_del,
     .ws.neigh_table.ws_etx_ctx.on_etx_outdated = wsrd_on_etx_outdated,
     .ws.neigh_table.ws_etx_ctx.on_etx_update   = wsrd_on_etx_update,
     .ws.on_recv_ind                 = ws_on_recv_ind,

@@ -106,6 +106,27 @@ void ws_sync_fhss_bc(struct wsrd *wsrd, const struct ws_neigh *ws_neigh)
     memcpy(wsrd->ws.fhss.bc_chan_mask, ws_neigh->fhss.bc_channel_list, sizeof(wsrd->ws.fhss.bc_chan_mask));
 }
 
+void ws_start_lfn_bc(struct ws_ctx *ws)
+{
+    if (ws->fhss.lfn_bc_interval ||
+        !version_older_than(ws->rcp.version_api, 2, 20, 0)) {
+        // NOTE: Use same BSI as for FFN broadcast.
+        // NOTE: Use unicast mask for local exclusion and to reuse LCP-IE.
+        rcp_set_fhss_lfn_bc(&ws->rcp,
+                            ws->fhss.lfn_bc_interval,
+                            ws->fhss.bsi,
+                            ws->fhss.uc_chan_mask);
+    }
+    // TODO: LFN Time Sync
+}
+
+void ws_stop_lfn_bc(struct ws_ctx *ws)
+{
+    if (!version_older_than(ws->rcp.version_api, 2, 20, 0))
+        rcp_set_fhss_lfn_bc(&ws->rcp, 0, 0, ws->fhss.uc_chan_mask);
+    // TODO: LFN Time Sync
+}
+
 void ws_set_pan_id(struct wsrd *wsrd, uint16_t pan_id)
 {
     if (wsrd->ws.pan_id == pan_id)
@@ -430,6 +451,7 @@ static void ws_disable_lfn(struct wsrd *wsrd)
     }
 
     wsrd->ws.lfn_version = -1;
+    ws_stop_lfn_bc(&wsrd->ws);
 
     if (ws_neigh_lfn_count(&wsrd->ws.neigh_table))
         WARN("disable LFN support");
@@ -450,6 +472,17 @@ void ws_set_pan_version(struct wsrd *wsrd, int pan_version)
 
     if (pan_version < 0)
         ws_disable_lfn(wsrd);
+}
+
+static void ws_set_lbc(struct wsrd *wsrd, const struct ws_lbc_ie *lbc)
+{
+    if (wsrd->ws.fhss.lfn_bc_interval == lbc->lfn_broadcast_interval &&
+        wsrd->ws.fhss.lfn_bc_sync_period == lbc->broadcast_sync_period)
+        return;
+    wsrd->ws.fhss.lfn_bc_interval = lbc->lfn_broadcast_interval;
+    wsrd->ws.fhss.lfn_bc_sync_period = lbc->broadcast_sync_period;
+    if (ws_neigh_lfn_count(&wsrd->ws.neigh_table))
+        ws_start_lfn_bc(&wsrd->ws);
 }
 
 // Wi-SUN FAN 1.1v11 6.3.2.3.5.1 Frames for FFN-FFN Messaging
@@ -518,7 +551,8 @@ static void ws_pan_version_update(struct wsrd *wsrd, const struct ws_ind *ind,
     if (ies->has_lfnver) {
         if (wsrd->ws.lfn_version < 0 || seqno_cmp16(ies->lfnver, wsrd->ws.lfn_version) > 0) {
             wsrd->ws.lfn_version = ies->lfnver;
-            // TODO: LGTKHASH-IE, LBC-IE
+            ws_set_lbc(wsrd, &ies->lbc);
+            // TODO: LGTKHASH-IE
         }
     } else {
         ws_disable_lfn(wsrd);
