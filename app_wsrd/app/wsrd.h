@@ -40,6 +40,7 @@ struct wsrd {
     struct trickle pcs_tkl;
     struct trickle pc_tkl;
     int pcs_nb; // -1 to disable
+    int lpc_count;
     struct timer_entry lts_timer;
 
     struct timer_entry pan_timeout_timer;

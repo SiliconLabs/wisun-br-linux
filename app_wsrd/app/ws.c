@@ -586,6 +586,7 @@ static void ws_pan_version_update(struct wsrd *wsrd, const struct ws_ind *ind,
     if (ies->has_lfnver) {
         if (wsrd->ws.lfn_version < 0 || seqno_cmp16(ies->lfnver, wsrd->ws.lfn_version) > 0) {
             wsrd->ws.lfn_version = ies->lfnver;
+            wsrd->lpc_count = 0;
             ws_set_lbc(wsrd, &ies->lbc);
             memcpy(wsrd->ws.gtkhash + WS_GTK_COUNT, ies->lgtkhash, sizeof(ies->lgtkhash));
         }
@@ -1044,7 +1045,21 @@ void ws_on_send_lts(struct timer_group *group, struct timer_entry *timer)
 {
     struct wsrd *wsrd = container_of(timer, struct wsrd, lts_timer);
 
-    ws_if_send_lts(&wsrd->ws);
+    /*
+     *   Wi-SUN FAN 1.1v11 6.5.4.4.4 LGTK Distribution to FFNs and LFNs
+     * Transmission of the LPC MUST be repeated LFN_MAINTAIN_PARENT_TIME.
+     *   Wi-SUN FAN 1.1v11 6.3.1.1 Configuration Parameters
+     * LFN_MAINTAIN_PARENT_TIME Recommended Default Value 5
+     *
+     * NOTE: To achieve this, LTS frame transmissions are replaced with
+     * broadcast LPC frames.
+     */
+    if (wsrd->lpc_count < 5) {
+        ws_if_send_lpc(&wsrd->ws, &EUI64_BC);
+        wsrd->lpc_count++;
+    } else {
+        ws_if_send_lts(&wsrd->ws);
+    }
 }
 
 static void ws_on_send_dis_insert_neigh(const struct ws_neigh *neighs[WS_RPL_DIS_UC_CAND_MAX],
