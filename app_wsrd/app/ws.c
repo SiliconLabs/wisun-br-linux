@@ -423,7 +423,7 @@ void ws_check_gtkhash(struct wsrd *wsrd)
 {
     bool send_key_request = false;
 
-    for (uint8_t i = 0; i < WS_GTK_COUNT; i++) {
+    for (uint8_t i = 0; i < WS_GTK_COUNT + WS_LGTK_COUNT; i++) {
         if (!supp_gtkhash_mismatch(&wsrd->supp, wsrd->ws.gtkhash[i], i + 1))
             continue;
         /*
@@ -552,7 +552,7 @@ static void ws_pan_version_update(struct wsrd *wsrd, const struct ws_ind *ind,
      * A Router MUST report the GTK Hash values received with the latest
      * received PAN Version.
      */
-    memcpy(wsrd->ws.gtkhash, ies->gtkhash, sizeof(wsrd->ws.gtkhash));
+    memcpy(wsrd->ws.gtkhash, ies->gtkhash, sizeof(ies->gtkhash));
 
     /*
      *   Wi-SUN FAN 1.1v11 6.3.4.6.3.2.5 FFN Join State 5: Operational
@@ -577,19 +577,19 @@ static void ws_pan_version_update(struct wsrd *wsrd, const struct ws_ind *ind,
     ws_neigh_bs_update(&wsrd->ws.fhss, &ind->neigh->fhss, &ies->bs);
     ws_sync_fhss_bc(wsrd, ind->neigh);
 
-    // NOTE: In reconnect state, delay EAPoL handshake until parent is selected.
-    if (!eui64_is_bc(&wsrd->eapol_target_eui64))
-        ws_check_gtkhash(wsrd);
-
     if (ies->has_lfnver) {
         if (wsrd->ws.lfn_version < 0 || seqno_cmp16(ies->lfnver, wsrd->ws.lfn_version) > 0) {
             wsrd->ws.lfn_version = ies->lfnver;
             ws_set_lbc(wsrd, &ies->lbc);
-            // TODO: LGTKHASH-IE
+            memcpy(wsrd->ws.gtkhash + WS_GTK_COUNT, ies->lgtkhash, sizeof(ies->lgtkhash));
         }
     } else {
         ws_disable_lfn(wsrd);
     }
+
+    // NOTE: In reconnect state, delay EAPoL handshake until parent is selected.
+    if (!eui64_is_bc(&wsrd->eapol_target_eui64))
+        ws_check_gtkhash(wsrd);
 
     ws_ie_list_clear(&wsrd->ws.ie_list);
     ws_wh_wide_ies_read(&wsrd->ws.ie_list, ind->ie_hdr.data, ind->ie_hdr.data_size, BIT(WS_FT_PC));
