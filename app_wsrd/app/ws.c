@@ -757,6 +757,14 @@ static void ws_recv_data_ffn(struct wsrd *wsrd, struct ws_ind *ind)
     ws_recv_data(wsrd, ind);
 }
 
+static void ws_recv_data_lfn(struct wsrd *wsrd, struct ws_ind *ind)
+{
+    if (!ws_process_lus(wsrd, ind))
+        return;
+
+    ws_recv_data(wsrd, ind);
+}
+
 static void ws_recv_eapol(struct wsrd *wsrd, struct ws_ind *ind)
 {
     struct iobuf_read buf = { };
@@ -961,6 +969,9 @@ void ws_on_recv_ind(struct ws_ctx *ws, struct ws_ind *ind)
             break;
         case WS_FT_LPCS:
             ws_recv_lpcs(wsrd, ind);
+            break;
+        case WS_FT_DATA:
+            ws_recv_data_lfn(wsrd, ind);
             break;
         case WS_FT_EAPOL:
             ws_recv_eapol_lfn(wsrd, ind);
