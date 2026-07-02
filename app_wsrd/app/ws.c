@@ -711,13 +711,11 @@ void ws_recv_data(struct wsrd *wsrd, struct ws_ind *ind)
 void ws_recv_eapol(struct wsrd *wsrd, struct ws_ind *ind)
 {
     struct iobuf_read buf = { };
-    struct eui64 auth_eui64;
     struct ws_us_ie ie_us;
     struct ws_bs_ie ie_bs;
     struct ws_bt_ie ie_bt;
     struct mpx_ie ie_mpx;
     uint8_t kmp_id;
-    bool has_ea_ie;
     bool has_bs_ie;
 
     if (wsrd->ws.pan_id == 0xffff) {
@@ -739,15 +737,6 @@ void ws_recv_eapol(struct wsrd *wsrd, struct ws_ind *ind)
         TRACE(TR_DROP, "drop %s: invalid MPX-IE", "15.4");
         return;
     }
-
-    /*
-     *   Wi-SUN FAN 1.1v08, 6.3.2.3.5.3 Frames for General Purpose Messaging
-     * The EA-IE MUST be included in at least one of the EAPOL EAP [EAP Request
-     * / Identify] frames addressed to a SUP. This SHOULD be done as early as
-     * possible in the 802.1X messaging flow, but the EA-IE SHOULD NOT be
-     * repeated in every EAPOL frame addressed to a SUP.
-     */
-    has_ea_ie = ws_wh_ea_read(ind->ie_hdr.data, ind->ie_hdr.data_size, auth_eui64.u8);
 
     if (ws_ie_validate_us(&wsrd->ws.fhss, &ind->ie_wp, &ie_us))
         ws_neigh_us_update(&wsrd->ws.fhss, &ind->neigh->fhss, &ie_us.chan_plan, ie_us.dwell_interval);
@@ -774,8 +763,13 @@ void ws_recv_eapol(struct wsrd *wsrd, struct ws_ind *ind)
         eui64_eq(&ind->hdr.src, &wsrd->supp.auth_eui64)) {
         if (!wsrd->fhss_bc_synced_to_target)
             ws_sync_fhss_bc(wsrd, ind->neigh);
-        if (has_ea_ie)
-            wsrd->supp.auth_eui64 = auth_eui64;
+        /*
+         *   Wi-SUN FAN 1.1v11 6.3.2.3.5.3 Frames for General Purpose Messaging
+         * The EA-IE MUST be included in at least one of the EAPOL EAP [EAP
+         * Request / Identify] frames addressed to a SUP.
+         */
+        ws_wh_ea_read(ind->ie_hdr.data, ind->ie_hdr.data_size,
+                      wsrd->supp.auth_eui64.u8);
         supp_recv_eapol(&wsrd->supp, kmp_id,
                         iobuf_ptr(&buf), iobuf_remaining_size(&buf));
     } else {

@@ -698,6 +698,8 @@ bool ws_wh_ea_read(const uint8_t *data, uint16_t length, uint8_t eui64[8])
     struct iobuf_read ie_buf;
 
     ws_wh_find_subid(data, length, WS_WHIE_EA, &ie_buf);
+    if (ie_buf.err)
+        return false;
     iobuf_pop_data(&ie_buf, eui64, 8);
     return !ie_buf.err;
 }
