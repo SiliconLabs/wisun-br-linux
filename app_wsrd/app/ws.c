@@ -708,28 +708,14 @@ void ws_recv_data(struct wsrd *wsrd, struct ws_ind *ind)
                 &ind->hdr.src, &ind->hdr.dst);
 }
 
-void ws_recv_eapol(struct wsrd *wsrd, struct ws_ind *ind)
+static void ws_recv_eapol(struct wsrd *wsrd, struct ws_ind *ind)
 {
     struct iobuf_read buf = { };
-    struct ws_us_ie ie_us;
-    struct ws_bs_ie ie_bs;
-    struct ws_bt_ie ie_bt;
     struct mpx_ie ie_mpx;
     uint8_t kmp_id;
-    bool has_bs_ie;
 
-    if (wsrd->ws.pan_id == 0xffff) {
-        TRACE(TR_DROP, "drop %s: PAN ID not yet configured", "15.4");
-        return;
-    }
-    has_bs_ie = ws_wp_nested_bs_read(ind->ie_wp.data, ind->ie_wp.data_size, &ie_bs);
-    if (has_bs_ie && !ws_ie_validate_bs(&wsrd->ws.fhss, &ind->ie_wp, &ie_bs))
-        return;
-    // We refuse EAPOL frames with a BS-IE but no BT-IE as it does not make sense
-    if (has_bs_ie && !ws_wh_bt_read(ind->ie_hdr.data, ind->ie_hdr.data_size, &ie_bt)) {
-        TRACE(TR_DROP, "drop %s: have BS-IE but missing BT-IE", "15.4");
-        return;
-    }
+    ws_wp_nested_pom_read(ind->ie_wp.data, ind->ie_wp.data_size,
+                          &ind->neigh->pom_ie);
 
     if (!mpx_ie_parse(ind->ie_mpx.data, ind->ie_mpx.data_size, &ie_mpx) ||
         ie_mpx.multiplex_id  != MPX_ID_KMP ||
@@ -737,13 +723,6 @@ void ws_recv_eapol(struct wsrd *wsrd, struct ws_ind *ind)
         TRACE(TR_DROP, "drop %s: invalid MPX-IE", "15.4");
         return;
     }
-
-    if (ws_ie_validate_us(&wsrd->ws.fhss, &ind->ie_wp, &ie_us))
-        ws_neigh_us_update(&wsrd->ws.fhss, &ind->neigh->fhss, &ie_us.chan_plan, ie_us.dwell_interval);
-    if (has_bs_ie)
-        ws_neigh_bs_update(&wsrd->ws.fhss, &ind->neigh->fhss, &ie_bs);
-    ws_wp_nested_pom_read(ind->ie_wp.data, ind->ie_wp.data_size,
-                          &ind->neigh->pom_ie);
 
     buf.data = ie_mpx.frame_ptr;
     buf.data_size = ie_mpx.frame_length;
@@ -782,6 +761,34 @@ void ws_recv_eapol(struct wsrd *wsrd, struct ws_ind *ind)
                          iobuf_ptr(&buf), iobuf_remaining_size(&buf),
                          &wsrd->ipv6.rpl.dodag_id, &ind->hdr.src, kmp_id);
     }
+}
+
+static void ws_recv_eapol_ffn(struct wsrd *wsrd, struct ws_ind *ind)
+{
+    struct ws_us_ie ie_us;
+    struct ws_bs_ie ie_bs;
+    struct ws_bt_ie ie_bt;
+    bool has_bs_ie;
+
+    if (wsrd->ws.pan_id == 0xffff) {
+        TRACE(TR_DROP, "drop %s: PAN ID not yet configured", "15.4");
+        return;
+    }
+    has_bs_ie = ws_wp_nested_bs_read(ind->ie_wp.data, ind->ie_wp.data_size, &ie_bs);
+    if (has_bs_ie && !ws_ie_validate_bs(&wsrd->ws.fhss, &ind->ie_wp, &ie_bs))
+        return;
+    // We refuse EAPOL frames with a BS-IE but no BT-IE as it does not make sense
+    if (has_bs_ie && !ws_wh_bt_read(ind->ie_hdr.data, ind->ie_hdr.data_size, &ie_bt)) {
+        TRACE(TR_DROP, "drop %s: have BS-IE but missing BT-IE", "15.4");
+        return;
+    }
+
+    if (ws_ie_validate_us(&wsrd->ws.fhss, &ind->ie_wp, &ie_us))
+        ws_neigh_us_update(&wsrd->ws.fhss, &ind->neigh->fhss, &ie_us.chan_plan, ie_us.dwell_interval);
+    if (has_bs_ie)
+        ws_neigh_bs_update(&wsrd->ws.fhss, &ind->neigh->fhss, &ie_bs);
+
+    ws_recv_eapol(wsrd, ind);
 }
 
 // Wi-SUN FAN 1.1v11 6.3.4.6.4.2.1.2 FFN Processing of LFN PAN Advertisement Solicit
@@ -866,7 +873,7 @@ void ws_on_recv_ind(struct ws_ctx *ws, struct ws_ind *ind)
             ws_recv_data(wsrd, ind);
             break;
         case WS_FT_EAPOL:
-            ws_recv_eapol(wsrd, ind);
+            ws_recv_eapol_ffn(wsrd, ind);
             break;
         default:
             TRACE(TR_DROP, "drop %-9s: unsupported frame type",
