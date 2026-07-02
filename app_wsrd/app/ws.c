@@ -592,8 +592,10 @@ static void ws_pan_version_update(struct wsrd *wsrd, const struct ws_ind *ind,
         ws_check_gtkhash(wsrd);
 
     ws_ie_list_clear(&wsrd->ws.ie_list);
-    ws_wh_wide_ies_read(&wsrd->ws.ie_list, ind->ie_hdr.data, ind->ie_hdr.data_size, BIT(WS_FT_PC));
-    ws_wp_nested_wide_ies_read(&wsrd->ws.ie_list, ind->ie_wp.data, ind->ie_wp.data_size, BIT(WS_FT_PC));
+    ws_wh_wide_ies_read(&wsrd->ws.ie_list, ind->ie_hdr.data, ind->ie_hdr.data_size,
+                        BIT(WS_FT_PC) | BIT(WS_FT_LPC));
+    ws_wp_nested_wide_ies_read(&wsrd->ws.ie_list, ind->ie_wp.data, ind->ie_wp.data_size,
+                               BIT(WS_FT_PC) | BIT(WS_FT_LPC));
 
     join_state_transition(wsrd, WSRD_EVENT_PC_RX);
 }
@@ -890,6 +892,17 @@ static void ws_recv_lpas(struct wsrd *wsrd, struct ws_ind *ind)
                    ws_get_own_routing_cost(wsrd));
 }
 
+static void ws_recv_lpcs(struct wsrd *wsrd, struct ws_ind *ind)
+{
+    // Wi-SUN FAN 1.1v11 6.3.2.3.5.2 Frames for FFN-LFN Messaging
+    if (!ws_ie_validate_netname(wsrd->ws.netname, &ind->ie_wp))
+        return;
+    if (!ws_process_lus(wsrd, ind))
+        return;
+
+    ws_if_send_lpc(&wsrd->ws, &ind->hdr.src);
+}
+
 void ws_on_recv_ind(struct ws_ctx *ws, struct ws_ind *ind)
 {
     struct wsrd *wsrd = container_of(ws, struct wsrd, ws);
@@ -931,6 +944,9 @@ void ws_on_recv_ind(struct ws_ctx *ws, struct ws_ind *ind)
         switch (ie_lutt.message_type) {
         case WS_FT_LPAS:
             ws_recv_lpas(wsrd, ind);
+            break;
+        case WS_FT_LPCS:
+            ws_recv_lpcs(wsrd, ind);
             break;
         case WS_FT_EAPOL:
             ws_recv_eapol_lfn(wsrd, ind);

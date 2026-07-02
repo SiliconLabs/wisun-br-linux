@@ -165,6 +165,7 @@ void ws_if_send_pcs(struct ws_ctx *ws, uint16_t pan_id);
 void ws_if_send_pc(struct ws_ctx *ws);
 void ws_if_send_lpa(struct ws_ctx *ws, struct eui64 *dst,
                     uint16_t pan_size, uint16_t routing_cost);
+void ws_if_send_lpc(struct ws_ctx *ws, struct eui64 *dst);
 int ws_if_send(struct ws_ctx *ws, struct ws_req *req);
 
 void ws_if_update_lfn_timing(struct ws_ctx *ws, const struct ws_neigh *neigh);
