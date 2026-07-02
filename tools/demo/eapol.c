@@ -325,9 +325,8 @@ static void init(struct ctx *ctx, struct auth_cfg *auth_cfg, struct supp_cfg *su
         ret = getrandom(ctx->supp.keys.pmk.key, 32, 0);
         FATAL_ON(ret < 32, 2, "getrandom: %m");
         ctx->supp.keys.pmk.installation_s = time_now_s(CLOCK_MONOTONIC);
-        // NOTE: Needed to compute the PMKID in the initial Key Request
-        ctx->supp.auth_eui64 = auth_eui64;
     }
+    ctx->supp.auth_eui64 = auth_eui64;
 
     auth_start(&ctx->auth, &auth_eui64, true);
     // NOTE: Must be done after calling auth_start()
@@ -435,8 +434,7 @@ int main(int argc, char *argv[])
             ret = recv(ctx.supp_fd, buf, sizeof(buf), 0);
             FATAL_ON(ret < 8 + 1, 2, "recv: %m");
             supp_recv_eapol(&ctx.supp, buf[8],
-                            buf + 8 + 1, ret - 8 - 1,
-                            &ctx.auth.eui64);
+                            buf + 8 + 1, ret - 8 - 1);
         }
     }
 }

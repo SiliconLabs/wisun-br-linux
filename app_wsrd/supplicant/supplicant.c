@@ -133,8 +133,7 @@ static void supp_failure_timer_timeout(struct timer_group *group, struct timer_e
 }
 
 void supp_recv_eapol(struct supp_ctx *supp, uint8_t kmp_id,
-                     const uint8_t *buf, size_t buf_len,
-                     const struct eui64 *auth_eui64)
+                     const uint8_t *buf, size_t buf_len)
 {
     const struct eapol_hdr *eapol_hdr;
     struct iobuf_read iobuf = {
@@ -167,9 +166,6 @@ void supp_recv_eapol(struct supp_ctx *supp, uint8_t kmp_id,
 
     TRACE(TR_SECURITY, "sec: %-8s type=%s length=%d", "rx-eapol",
           val_to_str(eapol_hdr->packet_type, eapol_frames, "[UNK]"), ntohs(eapol_hdr->packet_body_length));
-
-    if (auth_eui64)
-        supp->auth_eui64 = *auth_eui64;
 
     /*
      *   RFC3748 - 4.2. Success and Failure

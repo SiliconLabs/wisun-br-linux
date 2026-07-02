@@ -774,9 +774,10 @@ void ws_recv_eapol(struct wsrd *wsrd, struct ws_ind *ind)
         eui64_eq(&ind->hdr.src, &wsrd->supp.auth_eui64)) {
         if (!wsrd->fhss_bc_synced_to_target)
             ws_sync_fhss_bc(wsrd, ind->neigh);
+        if (has_ea_ie)
+            wsrd->supp.auth_eui64 = auth_eui64;
         supp_recv_eapol(&wsrd->supp, kmp_id,
-                        iobuf_ptr(&buf), iobuf_remaining_size(&buf),
-                        has_ea_ie ? &auth_eui64 : NULL);
+                        iobuf_ptr(&buf), iobuf_remaining_size(&buf));
     } else {
         if (wsrd->ws.eapol_relay_fd < 0) {
             TRACE(TR_TX_ABORT, "drop %s: eapol-relay not started", "15.4");

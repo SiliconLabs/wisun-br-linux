@@ -109,8 +109,7 @@ bool supp_gtkhash_mismatch(struct supp_ctx *supp, const uint8_t gtkhash[8], uint
 void supp_start_key_request(struct supp_ctx *supp);
 
 void supp_recv_eapol(struct supp_ctx *supp, uint8_t kmp_id,
-                     const uint8_t *buf, size_t buf_len,
-                     const struct eui64 *auth_eui64);
+                     const uint8_t *buf, size_t buf_len);
 void supp_send_eapol(struct supp_ctx *supp, uint8_t kmp_id, const void *buf, size_t buf_len);
 
 void supp_on_eap_success(struct supp_ctx *supp);
