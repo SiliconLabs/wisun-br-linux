@@ -16,6 +16,7 @@
 #include "common/specs/ieee802154.h"
 #include "common/specs/ieee802159.h"
 #include "common/specs/ws.h"
+#include "common/ws/ws_lto.h"
 #include "common/ws/ws_ewma.h"
 #include "common/ws/ws_mode_switch.h"
 #include "common/sys_queue_extra.h"
@@ -88,6 +89,7 @@ static void ws_write_ies(struct ws_ctx *ws, struct iobuf_write *iobuf,
                          uint8_t frame_type, uint16_t multiplex_id)
 {
     bool has_ie_wp = false;
+    uint24_t interval_ms;
     struct ws_ie *ie;
     int offset;
 
@@ -116,6 +118,15 @@ static void ws_write_ies(struct ws_ctx *ws, struct iobuf_write *iobuf,
                         ws->fhss.lfn_bc_sync_period);
     if (wh_ies->panid)
         ws_wh_panid_write(iobuf, ws->pan_id);
+    if (wh_ies->lto) {
+        interval_ms = ws_lto_calc_interval(neigh->fhss.lfn.uc_listen_interval_ms,
+                                           ws->fhss.lfn_bc_interval,
+                                           neigh->lto_info.uc_interval_min_ms,
+                                           neigh->lto_info.uc_interval_max_ms);
+        ws_wh_lto_write(iobuf,
+                        ws_lto_calc_offset(interval_ms, ws->fhss.lfn_bc_interval),
+                        interval_ms);
+    }
     SLIST_FOREACH(ie, &ws->ie_list, link) {
         if (!(ie->frame_type_mask & BIT(frame_type)))
             continue;
