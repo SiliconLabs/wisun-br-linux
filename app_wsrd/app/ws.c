@@ -899,6 +899,11 @@ static void ws_recv_lpas(struct wsrd *wsrd, struct ws_ind *ind)
     ws_neigh_lnd_update(&ind->neigh->fhss, &ie_lnd, ind->hif->timestamp_us);
     ws_neigh_lus_update(&wsrd->ws.fhss, ind->neigh,
                         &ie_lcp.chan_plan, ie_lus.listen_interval);
+    /*
+     * NOTE: Assume that the LFN has reset its offset without necessarily
+     * resetting its interval.
+     */
+    ind->neigh->lto_info.needs_lto = true;
     ind->neigh->lto_info.uc_interval_min_ms = ie_nr.listen_interval_min;
     ind->neigh->lto_info.uc_interval_max_ms = ie_nr.listen_interval_max;
     ws_if_update_lfn_timing(&wsrd->ws, ind->neigh);
