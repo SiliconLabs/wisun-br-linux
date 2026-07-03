@@ -244,7 +244,10 @@ bool supp_gtkhash_mismatch(struct supp_ctx *supp, const uint8_t gtkhash[8], uint
         mismatch = memcmp(hash + 24, gtkhash, 8);
     }
     if (mismatch)
-        TRACE(TR_SECURITY, "sec: gtkhash[%u] mismatch got:%s expected:%s", gtkhash_index - 1,
+        TRACE(TR_SECURITY, "sec: %sgtkhash[%u] mismatch cur=%s new=%s",
+              gtkhash_index < WS_GTK_COUNT ? "" : "l",
+              gtkhash_index < WS_GTK_COUNT ? gtkhash_index - 1 :
+                                             gtkhash_index - 1 - WS_GTK_COUNT,
               tr_key(hash + 24, 8), tr_key(gtkhash, 8));
     return mismatch;
 }
