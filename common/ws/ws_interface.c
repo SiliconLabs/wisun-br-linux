@@ -81,8 +81,11 @@ static void ws_print_ind(const struct ws_ind *ind, uint8_t type, uint16_t pan_ve
     }
 }
 
-static void ws_write_ies(struct ws_ctx *ws, struct iobuf_write *iobuf, uint8_t frame_type,
-                         struct wh_ie_list *wh_ies, struct wp_ie_list *wp_ies, uint16_t multiplex_id)
+static void ws_write_ies(struct ws_ctx *ws, struct iobuf_write *iobuf,
+                         const struct wh_ie_list *wh_ies,
+                         const struct wp_ie_list *wp_ies,
+                         const struct ws_neigh *neigh,
+                         uint8_t frame_type, uint16_t multiplex_id)
 {
     bool has_ie_wp = false;
     struct ws_ie *ie;
@@ -713,7 +716,8 @@ int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
 
     ieee802154_frame_write_hdr(&iobuf, &hdr);
 
-    ws_write_ies(ws, &iobuf, req->frame_type, &req->wh_ies, &req->wp_ies, req->multiplex_id);
+    ws_write_ies(ws, &iobuf, &req->wh_ies, &req->wp_ies, neigh,
+                 req->frame_type, req->multiplex_id);
 
     if (req->multiplex_id) {
         offset = ieee802154_ie_push_payload(&iobuf, IEEE802154_IE_ID_MPX);
