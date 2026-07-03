@@ -524,7 +524,7 @@ struct ws_pc_ies {
 
     bool has_lfnver;
     uint16_t lfnver;
-    uint8_t lgtkhash[WS_GTK_COUNT][8];
+    uint8_t lgtkhash[WS_LGTK_COUNT][8];
     unsigned int lgtk_index;
     struct ws_lbc_ie lbc;
 };
