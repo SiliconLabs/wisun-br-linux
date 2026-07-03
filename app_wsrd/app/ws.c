@@ -711,9 +711,8 @@ static void ws_recv_pcs(struct wsrd *wsrd, struct ws_ind *ind)
     trickle_inconsistent(&wsrd->pc_tkl, NULL);
 }
 
-void ws_recv_data(struct wsrd *wsrd, struct ws_ind *ind)
+static void ws_recv_data(struct wsrd *wsrd, struct ws_ind *ind)
 {
-    struct ws_us_ie ie_us;
     struct mpx_ie ie_mpx;
 
     if (wsrd->ws.pan_id == 0xffff) {
@@ -729,6 +728,9 @@ void ws_recv_data(struct wsrd *wsrd, struct ws_ind *ind)
         return;
     }
 
+    ws_wp_nested_pom_read(ind->ie_wp.data, ind->ie_wp.data_size,
+                          &ind->neigh->pom_ie);
+
     if (!mpx_ie_parse(ind->ie_mpx.data, ind->ie_mpx.data_size, &ie_mpx) ||
         ie_mpx.multiplex_id  != MPX_ID_6LOWPAN ||
         ie_mpx.transfer_type != MPX_FT_FULL_FRAME) {
@@ -736,18 +738,23 @@ void ws_recv_data(struct wsrd *wsrd, struct ws_ind *ind)
         return;
     }
 
+    lowpan_recv(&wsrd->ipv6,
+                ie_mpx.frame_ptr, ie_mpx.frame_length,
+                &ind->hdr.src, &ind->hdr.dst);
+}
+
+static void ws_recv_data_ffn(struct wsrd *wsrd, struct ws_ind *ind)
+{
+    struct ws_us_ie ie_us;
+
     if (ws_wp_nested_us_read(ind->ie_wp.data, ind->ie_wp.data_size, &ie_us)) {
         if (!ws_ie_validate_us(&wsrd->ws.fhss, &ind->ie_wp, &ie_us))
             return;
         ws_neigh_us_update(&wsrd->ws.fhss, &ind->neigh->fhss,
                            &ie_us.chan_plan, ie_us.dwell_interval);
     }
-    ws_wp_nested_pom_read(ind->ie_wp.data, ind->ie_wp.data_size,
-                          &ind->neigh->pom_ie);
 
-    lowpan_recv(&wsrd->ipv6,
-                ie_mpx.frame_ptr, ie_mpx.frame_length,
-                &ind->hdr.src, &ind->hdr.dst);
+    ws_recv_data(wsrd, ind);
 }
 
 static void ws_recv_eapol(struct wsrd *wsrd, struct ws_ind *ind)
@@ -931,7 +938,7 @@ void ws_on_recv_ind(struct ws_ctx *ws, struct ws_ind *ind)
             ws_recv_pcs(wsrd, ind);
             break;
         case WS_FT_DATA:
-            ws_recv_data(wsrd, ind);
+            ws_recv_data_ffn(wsrd, ind);
             break;
         case WS_FT_EAPOL:
             ws_recv_eapol_ffn(wsrd, ind);
