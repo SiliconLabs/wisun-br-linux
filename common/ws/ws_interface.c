@@ -473,6 +473,7 @@ int ws_if_send_data(struct ws_ctx *ws, const void *pkt, size_t pkt_len, const st
         .wh_ies.utt   = true,
         .wh_ies.bt    = ws->fhss.bc_interval != 0,
         .wh_ies.lbt   = is_lfn,
+        .wh_ies.lto   = neigh && neigh->lto_info.needs_lto,
         .wp_ies.us    = true, // TODO: only include US-IE if 1st unicast frame to neighbor
         .wp_ies.pom   = ws->phy.phy_op_modes[0] != 0,
         // TODO: JM-IE
@@ -503,6 +504,7 @@ void ws_if_send_eapol(struct ws_ctx *ws, uint8_t kmp_id,
         .wh_ies.bt    = ws->fhss.bc_interval != 0,
         .wh_ies.ea    = ea,
         .wh_ies.lbt   = is_lfn,
+        .wh_ies.lto   = neigh && neigh->lto_info.needs_lto,
         .wp_ies.us    = true, // TODO: only include US-IE if 1st unicast frame to neighbor
         .wp_ies.pom   = ws->phy.phy_op_modes[0] != 0,
         .multiplex_id = MPX_ID_KMP,
@@ -595,6 +597,7 @@ void ws_if_send_pc(struct ws_ctx *ws)
 void ws_if_send_lpa(struct ws_ctx *ws, struct eui64 *dst,
                     uint16_t pan_size, uint16_t routing_cost)
 {
+    const struct ws_neigh *neigh = ws_neigh_get(&ws->neigh_table, dst);
     struct ws_req req = {
         // Wi-SUN FAN 1.1v11 6.3.2.1.9 LFN PAN Advertisement Frame
         .dst            = *dst,
@@ -607,6 +610,7 @@ void ws_if_send_lpa(struct ws_ctx *ws, struct eui64 *dst,
         .wh_ies.flus    = true,
         .wh_ies.lbs     = true,
         .wh_ies.panid   = true,
+        .wh_ies.lto     = neigh && neigh->lto_info.needs_lto,
         .wp_ies.bs      = true,
         .wp_ies.pan = &(struct ws_pan_ie){
             .pan_size         = pan_size,
@@ -628,6 +632,7 @@ void ws_if_send_lpa(struct ws_ctx *ws, struct eui64 *dst,
 
 void ws_if_send_lpc(struct ws_ctx *ws, struct eui64 *dst)
 {
+    const struct ws_neigh *neigh = ws_neigh_get(&ws->neigh_table, dst);
     struct ws_req req = {
         // Wi-SUN FAN 1.1v11 6.3.2.1.11 LFN PAN Configuration Frame
         .dst        = *dst,
@@ -637,6 +642,7 @@ void ws_if_send_lpc(struct ws_ctx *ws, struct eui64 *dst)
         .wh_ies.utt = true,
         .wh_ies.lbt = true,
         .wh_ies.bt  = true,
+        .wh_ies.lto = neigh && neigh->lto_info.needs_lto,
         .frame_type = WS_FT_LPC,
         .fhss_type  = eui64_is_bc(dst) ? HIF_FHSS_TYPE_LFN_BC : HIF_FHSS_TYPE_LFN_UC,
     };
