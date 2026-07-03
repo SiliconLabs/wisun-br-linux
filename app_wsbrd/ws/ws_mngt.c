@@ -479,10 +479,10 @@ void ws_mngt_lpas_analyze(struct ws_info *ws_info,
      * resetting its interval.
      */
     ws_neigh->lto_info.needs_lto = true;
+    ws_neigh->lto_info.uc_interval_min_ms = ie_nr.listen_interval_min;
+    ws_neigh->lto_info.uc_interval_max_ms = ie_nr.listen_interval_max;
     ws_llc_update_timing_info(ws_neigh);
     ws_neigh_lnd_update(&ws_neigh->fhss, &ie_lnd, data->hif.timestamp_us);
-
-    ws_neigh_nr_update(ws_neigh, &ie_nr);
 
     if (ws_info->mngt.lpa_legacy)
         ws_mngt_lpa_schedule(&ws_info->mngt, &ie_lnd, data->SrcAddr);

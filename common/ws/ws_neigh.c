@@ -157,12 +157,6 @@ void ws_neigh_lnd_update(struct ws_neigh_fhss *fhss_data, const struct ws_lnd_ie
     fhss_data->lfn.lnd_rx_tstamp_us      = tstamp_us;
 }
 
-void ws_neigh_nr_update(struct ws_neigh *neigh, struct ws_nr_ie *nr_ie)
-{
-    neigh->lto_info.uc_interval_min_ms = nr_ie->listen_interval_min;
-    neigh->lto_info.uc_interval_max_ms = nr_ie->listen_interval_max;
-}
-
 static void ws_neigh_excluded_mask_by_range(uint8_t channel_mask[WS_CHAN_MASK_LEN],
                                             const struct ws_excluded_channel_range *range_info,
                                             uint16_t number_of_channels)

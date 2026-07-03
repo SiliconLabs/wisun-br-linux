@@ -172,9 +172,6 @@ void ws_neigh_lus_update(const struct ws_fhss_config *fhss_config,
                          const struct ws_generic_channel_info *chan_info,
                          uint24_t listen_interval_ms);
 
-// Node Role update (LFN only)
-void ws_neigh_nr_update(struct ws_neigh *neigh, struct ws_nr_ie *nr_ie);
-
 bool ws_neigh_duplicate_packet_check(struct ws_neigh *neigh, uint8_t mac_dsn, uint64_t rx_timestamp);
 
 int ws_neigh_lfn_count(struct ws_neigh_table *table);
