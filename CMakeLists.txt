@@ -189,6 +189,7 @@ add_library(libwsbrd STATIC
     common/ws/ws_ie.c
     common/ws/ws_ie_list.c
     common/ws/ws_ie_validation.c
+    common/ws/ws_lto.c
     common/ws/ws_mode_switch.c
     common/ws/ws_neigh.c
     common/ws/ws_etx.c

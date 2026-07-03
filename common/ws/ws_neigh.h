@@ -172,14 +172,6 @@ void ws_neigh_lus_update(const struct ws_fhss_config *fhss_config,
                          const struct ws_generic_channel_info *chan_info,
                          uint24_t listen_interval_ms);
 
-uint24_t ws_neigh_calc_lfn_adjusted_interval(uint24_t bc_interval, uint24_t uc_interval,
-                                             uint24_t uc_interval_min, uint24_t uc_interval_max);
-/*
- * Compute an offset relative to the start of the LFN broadcast interval. The
- * RCP is responsible for computing the LTO-IE offset field based on this.
- */
-uint24_t ws_neigh_calc_lfn_offset(uint24_t adjusted_listening_interval, uint32_t bc_interval);
-
 // Node Role update (LFN only)
 void ws_neigh_nr_update(struct ws_neigh *neigh, struct ws_nr_ie *nr_ie);
 

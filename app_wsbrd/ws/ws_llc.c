@@ -25,6 +25,7 @@
 #include "common/ws/ws_ie_validation.h"
 #include "common/ws/ws_mode_switch.h"
 #include "common/ws/ws_ie.h"
+#include "common/ws/ws_lto.h"
 #include "common/ws/ws_regdb.h"
 #include "common/ws/ws_ewma.h"
 #include "common/log.h"
@@ -983,13 +984,12 @@ static void ws_llc_prepare_ie(llc_data_base_t *base, llc_message_t *msg,
                         info->fhss_config.bsi, 0,
                         info->fhss_config.lfn_bc_sync_period);
     if (wh_ies->lto) {
-        interval_ms = ws_neigh_calc_lfn_adjusted_interval(info->fhss_config.lfn_bc_interval,
-                                                          neigh->fhss.lfn.uc_listen_interval_ms,
-                                                          neigh->lto_info.uc_interval_min_ms,
-                                                          neigh->lto_info.uc_interval_max_ms);
+        interval_ms = ws_lto_calc_interval(neigh->fhss.lfn.uc_listen_interval_ms,
+                                           info->fhss_config.lfn_bc_interval,
+                                           neigh->lto_info.uc_interval_min_ms,
+                                           neigh->lto_info.uc_interval_max_ms);
         ws_wh_lto_write(&msg->ie_buf_header,
-                        ws_neigh_calc_lfn_offset(interval_ms,
-                                                 info->fhss_config.lfn_bc_interval),
+                        ws_lto_calc_offset(interval_ms, info->fhss_config.lfn_bc_interval),
                         interval_ms);
     }
     if (wh_ies->panid)
