@@ -35,6 +35,17 @@ The Border Router DUT IPv6 addresses can be retrieved using:
 
     ip -6 addr show dev tunwsdut
 
+## Traffic with the external network
+
+Tests `ROLL-RPL-ROOT-1`, `LE-DIRECT-HASH-HOP-LBR-1` and
+`LE-DIRECT-HASH-HOP-LBR-2` require some traffic with an external device hosted
+on the IPv6 network accessible through the BR as a Wi-SUN gateway. This
+requires enabling IPv6 forwarding on the border router:
+
+    sudo sysctl set net.ipv6.conf.all.forwarding=1
+
+This assumes that the external IPv6 network is already configured.
+
 ## Multicast ICMPv6
 
 The test `MULTICAST-ORIGINATOR-LBR-1` requires the following operation:
