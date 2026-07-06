@@ -416,7 +416,7 @@ endif()
 if(RUST_FOUND AND CARGO_FOUND AND RUST_VERSION VERSION_GREATER_EQUAL 1.31)
     message(STATUS "Checking for 'wsbrd_cli' dependencies")
     execute_process(
-        COMMAND ${CARGO_COMMAND} check --offline
+        COMMAND ${CARGO_COMMAND} fetch --offline --locked
                                        --manifest-path=${CMAKE_CURRENT_SOURCE_DIR}/tools/wsbrd_cli/Cargo.toml
         RESULT_VARIABLE CARGO_CHECK_RESULT
     )
