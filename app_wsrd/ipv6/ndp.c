@@ -415,8 +415,10 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
                             const struct in6_addr *ns_target)
 {
     struct in6_addr src_linklocal = ipv6_prefix_linklocal;
+    uint64_t lifetime_ms, rpl_unit_ms;
     const struct ndp_opt_earo *aro;
     const struct in6_addr *addr;
+    struct ipv6_neigh *parent;
     struct ipv6_neigh *nce;
     struct eui64 eui64;
 
@@ -443,7 +445,8 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
 
     eui64.be64 = aro->eui64;
 
-    if (!rpl_has_acked_parent(ipv6)) {
+    parent = rpl_neigh_get_parent(ipv6, RPL_PATH_CTL_PREFERRED);
+    if (!parent || !rpl_has_acked_parent(ipv6)) {
         ipv6_addr_conv_iid_eui64(src_linklocal.s6_addr + 8, eui64.u8);
         ipv6_send_na_aro(ipv6, &src_linklocal, ns_target, &eui64, NDP_ARO_STATUS_REMOVED);
         return -EPERM;
@@ -456,10 +459,25 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
      * for the IPv6 source address of the NS.
      */
     nce = ipv6_neigh_fetch(ipv6, addr, &eui64);
-    timer_start_rel(&ipv6->timer_group, &nce->aro_lifetime,
-                    (uint64_t)ntohs(aro->lifetime_minutes) * 60 * 1000);
+
+    lifetime_ms = (uint64_t)ntohs(aro->lifetime_minutes) * 60 * 1000;
+    if (ndp_is_earo(aro)) {
+        /*
+         *   Wi-SUN FAN 1.1v11 6.2.3.1.4.2 LFN Neighbor Discovery
+         * The Path Lifetime field MUST be set to the lesser of:
+         * a. The value converted from the Registration Lifetime obtained from
+         *    the NS(EARO) issued by the LFN.
+         * b. The maximum value of DAO path lifetime (254) * the Lifetime Unit
+         *    from the latest receipt of the DODAG Configuration Option.
+         */
+        rpl_unit_ms = ntohs(parent->rpl->config.lifetime_unit_s) * 1000;
+        lifetime_ms = MIN(lifetime_ms / rpl_unit_ms, 254) * rpl_unit_ms;
+    }
+
+    timer_start_rel(&ipv6->timer_group, &nce->aro_lifetime, lifetime_ms);
     TRACE(TR_NEIGH_IPV6, "neigh-ipv6 aro %s set lifetime=%umin",
-          tr_ipv6(addr->s6_addr), (int)(timer_duration_ms(&nce->aro_lifetime) / 1000 / 60));
+          tr_ipv6(addr->s6_addr), (int)(lifetime_ms / 1000 / 60));
+
     // NOTE: Parent will be discarded during parent selection as it is a child
     if (nce->rpl && nce->rpl->path_ctl) {
         WARN("discard child from parent set");
