@@ -18,6 +18,7 @@
 #include "app_wsbrd/app/commandline_values.h"
 #include "app_wsbrd/ws/ws_llc.h"
 #include "common/ws/ws_mode_switch.h"
+#include "common/sys_queue_extra.h"
 #include "common/dbus.h"
 #include "common/duty_cycle.h"
 #include "common/log.h"
@@ -255,12 +256,22 @@ static int dbus_revoke_pairwise_keys(sd_bus_message *m, void *userdata, sd_bus_e
         return sd_bus_error_set_errno(ret_error, -ret);
     return sd_bus_reply_method_return(m, NULL);
 }
+
 static int dbus_ie_custom_clear(sd_bus_message *m, void *userdata, sd_bus_error *ret_error)
 {
     struct wsbr_ctxt *ctxt = userdata;
+    struct ws_ie *ie;
+    bool inc_panver;
+
+    inc_panver = SLIST_FIND(ie, &ctxt->net_if.ws_info.ie_list, link,
+                            ws_ie_is_pan_wide(ie->ie_id, ie->ie_type) ||
+                            ws_ie_is_ffn_wide(ie->ie_id, ie->ie_type));
 
     ws_ie_list_clear(&ctxt->net_if.ws_info.ie_list);
-    ws_mngt_pan_version_increase(&ctxt->net_if.ws_info);
+
+    if (inc_panver)
+        ws_mngt_pan_version_increase(&ctxt->net_if.ws_info);
+
     return sd_bus_reply_method_return(m, NULL);
 }
 
@@ -298,7 +309,9 @@ static int dbus_ie_custom_insert(sd_bus_message *m, void *userdata, sd_bus_error
                               content, content_len, frame_type_mask);
     if (ret < 0)
         return sd_bus_error_set_errno(ret_error, -ret);
-    ws_mngt_pan_version_increase(&ctxt->net_if.ws_info);
+
+    if (ws_ie_is_pan_wide(ie_id, ie_type) || ws_ie_is_ffn_wide(ie_id, ie_type))
+        ws_mngt_pan_version_increase(&ctxt->net_if.ws_info);
 
     return sd_bus_reply_method_return(m, NULL);
 }
