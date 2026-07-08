@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include "common/log.h"
 #include "common/bits.h"
+#include "common/specs/ws.h"
 #include "common/ieee802154_ie.h"
 #include "common/sys_queue_extra.h"
 #include "common/specs/ieee802154.h"
@@ -86,4 +87,38 @@ int ws_ie_list_update(struct ws_ie_list *list, enum ws_ie_type type, uint8_t id,
         ieee802154_ie_fill_len_nested(&ie->buf, offset, type == WS_IE_TYPE_NESTED_LONG);
     }
     return 0;
+}
+
+bool ws_ie_is_pan_wide(enum ws_ie_type type, uint8_t id)
+{
+    switch (type) {
+    case WS_IE_TYPE_HEADER:
+        return id >= WS_WHIE_PAN_WIDE_MIN &&
+               id <= WS_WHIE_PAN_WIDE_MAX;
+    case WS_IE_TYPE_NESTED_SHORT:
+        return id >= WS_WPIE_SHORT_PAN_WIDE_MIN &&
+               id <= WS_WPIE_SHORT_PAN_WIDE_MAX;
+    case WS_IE_TYPE_NESTED_LONG:
+        return id >= WS_WPIE_LONG_PAN_WIDE_MIN &&
+               id <= WS_WPIE_LONG_PAN_WIDE_MAX;
+    default:
+        BUG();
+    }
+}
+
+bool ws_ie_is_ffn_wide(enum ws_ie_type type, uint8_t id)
+{
+    switch (type) {
+    case WS_IE_TYPE_HEADER:
+        return id >= WS_WHIE_FFN_WIDE_MIN &&
+               id <= WS_WHIE_FFN_WIDE_MAX;
+    case WS_IE_TYPE_NESTED_SHORT:
+        return id >= WS_WPIE_SHORT_FFN_WIDE_MIN &&
+               id <= WS_WPIE_SHORT_FFN_WIDE_MAX;
+    case WS_IE_TYPE_NESTED_LONG:
+        return id >= WS_WPIE_LONG_FFN_WIDE_MIN &&
+               id <= WS_WPIE_LONG_FFN_WIDE_MAX;
+    default:
+        BUG();
+    }
 }

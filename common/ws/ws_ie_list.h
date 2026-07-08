@@ -43,4 +43,7 @@ int ws_ie_list_update(struct ws_ie_list *list, enum ws_ie_type type, uint8_t id,
                         const uint8_t *content, size_t content_len, uint16_t frame_type_mask);
 void ws_ie_list_clear(struct ws_ie_list *list);
 
+bool ws_ie_is_pan_wide(enum ws_ie_type type, uint8_t id);
+bool ws_ie_is_ffn_wide(enum ws_ie_type type, uint8_t id);
+
 #endif

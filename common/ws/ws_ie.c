@@ -827,8 +827,8 @@ bool ws_wh_wide_ies_read(struct ws_ie_list *list, const uint8_t *data,
         subid = iobuf_pop_u8(&wh_content);
         if (wh_content.err)
             return false;
-        if ((subid >= WS_WHIE_PAN_WIDE_MIN && subid <= WS_WHIE_PAN_WIDE_MAX) ||
-            (subid >= WS_WHIE_FFN_WIDE_MIN && subid <= WS_WHIE_FFN_WIDE_MAX))
+        if (ws_ie_is_pan_wide(WS_IE_TYPE_HEADER, subid) ||
+            ws_ie_is_ffn_wide(WS_IE_TYPE_HEADER, subid))
             ws_ie_list_update(list, WS_IE_TYPE_HEADER, subid, iobuf_ptr(&wh_content),
                                 iobuf_remaining_size(&wh_content), frame_type_mask);
         length -= wh_content.data + wh_content.data_size - data;
@@ -1141,14 +1141,8 @@ bool ws_wp_nested_wide_ies_read(struct ws_ie_list *list, const uint8_t *data,
         ie_content = iobuf_pop_data_ptr(&input, ie_len);
         if (!ie_content)
             return false;
-        if (ie_is_long) {
-            if ((ie_id >= WS_WPIE_LONG_PAN_WIDE_MIN && ie_id <= WS_WPIE_LONG_PAN_WIDE_MAX) ||
-                (ie_id >= WS_WPIE_LONG_FFN_WIDE_MIN && ie_id <= WS_WPIE_LONG_FFN_WIDE_MAX))
-                ws_ie_list_update(list, WS_IE_TYPE_NESTED_LONG, ie_id, ie_content, ie_len, frame_type_mask);
-            continue;
-        }
-        if ((ie_id >= WS_WPIE_SHORT_PAN_WIDE_MIN && ie_id <= WS_WPIE_SHORT_PAN_WIDE_MAX) ||
-            (ie_id >= WS_WPIE_SHORT_FFN_WIDE_MIN && ie_id <= WS_WPIE_SHORT_FFN_WIDE_MAX))
+        if (ws_ie_is_pan_wide(ie_is_long ? WS_IE_TYPE_NESTED_LONG : WS_IE_TYPE_NESTED_SHORT, ie_id) ||
+            ws_ie_is_ffn_wide(ie_is_long ? WS_IE_TYPE_NESTED_LONG : WS_IE_TYPE_NESTED_SHORT, ie_id))
             ws_ie_list_update(list, WS_IE_TYPE_NESTED_SHORT, ie_id, ie_content, ie_len, frame_type_mask);
     }
     return true;
