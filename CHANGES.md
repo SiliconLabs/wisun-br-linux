@@ -1,3 +1,7 @@
+  - `wsrd`: Do not use fixed channel when reconnecting. This would happen when
+    the first PAN selection failed, and frequency hopping would never be
+    re-enabled after progressing to the next join state.
+
 v2.10
 -------
   - Use a default unicast frame retransmission count of 7.
