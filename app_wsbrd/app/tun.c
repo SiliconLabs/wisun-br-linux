@@ -64,13 +64,14 @@ void wsbr_tun_init(struct wsbr_ctxt *ctxt)
     int ret;
 
     strcpy(ctxt->net_if.tun.ifname, ctxt->config.tun_dev);
-    tun_init(&ctxt->net_if.tun, ctxt->config.tun_autoconf ? TUN_AUTOCONF : 0);
+    tun_init(&ctxt->net_if.tun, TUN_MULTIQ | (ctxt->config.tun_autoconf ? TUN_AUTOCONF : 0));
     if (ctxt->config.neighbor_proxy[0]) {
         ctxt->net_if.ndp_proxy_ifindex = if_nametoindex(ctxt->config.neighbor_proxy);
         FATAL_ON(!ctxt->net_if.ndp_proxy_ifindex, 2,
                  "if_nametoindex %s: %m", ctxt->config.neighbor_proxy);
     }
-    capture_register_netfd(ctxt->net_if.tun.fd[0]);
+    for (int i = 0; i < ARRAY_SIZE(ctxt->net_if.tun.fd); i++)
+        capture_register_netfd(ctxt->net_if.tun.fd[i]);
 
     if (ctxt->config.tun_autoconf) {
         memcpy(addr.s6_addr + 8, &ctxt->rcp.eui64, 8);
@@ -127,7 +128,7 @@ static bool is_icmpv6_type_supported_by_wisun(uint8_t iv6t)
         return false;
 }
 
-void wsbr_tun_read(struct wsbr_ctxt *ctxt)
+void wsbr_tun_read(struct wsbr_ctxt *ctxt, int fd)
 {
     buffer_t *buf_6lowpan = NULL;
     struct pktbuf pktbuf = { };
@@ -136,7 +137,7 @@ void wsbr_tun_read(struct wsbr_ctxt *ctxt)
     uint8_t type;
 
     pktbuf_push_tail(&pktbuf, NULL, 1504); // Max ethernet frame size + TUN header
-    read_len = xread(ctxt->net_if.tun.fd[0], pktbuf_head(&pktbuf), pktbuf_len(&pktbuf));
+    read_len = xread(fd, pktbuf_head(&pktbuf), pktbuf_len(&pktbuf));
     if (read_len < 0) {
         WARN("%s: read: %m", __func__);
         goto cleanup;

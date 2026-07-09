@@ -254,7 +254,7 @@ network interface or not.
 First, create the network interface to give your user the permission to use
 it:
 
-    sudo ip tuntap add mode tun tun0 user YOUR_USER
+    sudo ip tuntap add mode tun tun0 user YOUR_USER multi_queue
 
 The MTU must be set to 1280 bytes to comply with 802.15.4g:
 

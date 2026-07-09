@@ -543,8 +543,10 @@ static void wsbr_fds_init(struct wsbr_ctxt *ctxt)
     ctxt->fds[POLLFD_DBUS].events = POLLIN;
     ctxt->fds[POLLFD_RCP].fd = ctxt->rcp.bus.fd;
     ctxt->fds[POLLFD_RCP].events = POLLIN;
-    ctxt->fds[POLLFD_TUN].fd = ctxt->net_if.tun.fd[0];
-    ctxt->fds[POLLFD_TUN].events = 0;
+    for (int i = 0; i < ARRAY_SIZE(ctxt->net_if.tun.fd); i++) {
+        ctxt->fds[POLLFD_TUN + i].fd = ctxt->net_if.tun.fd[i];
+        ctxt->fds[POLLFD_TUN + i].events = POLLIN;
+    }
     ctxt->fds[POLLFD_TIMER].fd = timer_fd();
     ctxt->fds[POLLFD_TIMER].events = POLLIN;
     ctxt->fds[POLLFD_DHCP].fd = IN6_IS_ADDR_UNSPECIFIED(&ctxt->config.dhcp_server) ?
@@ -562,6 +564,7 @@ static void wsbr_poll(struct wsbr_ctxt *ctxt)
 {
     int ret;
 
+    // NOTE: Always read the high priority queue, but limit low prio traffic.
     if (lowpan_adaptation_queue_size(ctxt->net_if.id) > 2)
         ctxt->fds[POLLFD_TUN].events = 0;
     else
@@ -591,8 +594,12 @@ static void wsbr_poll(struct wsbr_ctxt *ctxt)
         radius_recv(&ctxt->auth);
     if (ctxt->fds[POLLFD_MQTT].revents)
         mqtt_process(&ctxt->auth.mqtt, ctxt->fds[POLLFD_MQTT].revents);
-    if (ctxt->fds[POLLFD_TUN].revents & POLLIN)
-        wsbr_tun_read(ctxt);
+    for (int i = ARRAY_SIZE(ctxt->net_if.tun.fd) - 1; i >= 0; i--) {
+        if (ctxt->fds[POLLFD_TUN + i].revents & POLLIN) {
+            wsbr_tun_read(ctxt, ctxt->fds[POLLFD_TUN + i].fd);
+            break; // Only read the queue with the highest priority
+        }
+    }
     if (ctxt->fds[POLLFD_RCP].revents & POLLIN ||
         ctxt->fds[POLLFD_RCP].revents & POLLERR ||
         ctxt->rcp.bus.uart.data_ready)

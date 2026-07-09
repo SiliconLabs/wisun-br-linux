@@ -27,6 +27,7 @@ typedef struct sd_bus sd_bus;
 #include "common/authenticator/authenticator.h"
 #include "common/dhcp_relay.h"
 #include "common/dhcp_server.h"
+#include "common/memutils.h"
 #include "common/rcp_api.h"
 #include "common/timer.h"
 #include "net/protocol.h"
@@ -37,6 +38,7 @@ struct iobuf_read;
 
 enum {
     POLLFD_TUN,
+    _POLLFD_TUN_MAX = POLLFD_TUN + sizeof_array_field(struct tun_ctx, fd) - 1,
     POLLFD_RCP,
     POLLFD_DBUS,
     POLLFD_TIMER,
