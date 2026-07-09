@@ -139,12 +139,12 @@ void tun_sysctl_set(const char *dir, const char *ifname,
     close(fd);
 }
 
-void tun_init(struct tun_ctx *tun, bool autoconf)
+void tun_init(struct tun_ctx *tun, int flags)
 {
     tun_open(tun);
     tun_impl_init(tun);
 
-    if (autoconf)
+    if (flags & TUN_AUTOCONF)
         tun_link_init(tun);
     else
         tun_link_check(tun);

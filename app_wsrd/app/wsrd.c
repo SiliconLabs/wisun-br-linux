@@ -598,7 +598,7 @@ static void wsrd_init_ipv6(struct wsrd *wsrd)
     BUG_ON(!wsrd->ipv6.sendto_mac);
 
     strcpy(wsrd->ipv6.tun.ifname, wsrd->config.tun_dev);
-    tun_init(&wsrd->ipv6.tun, wsrd->config.tun_autoconf);
+    tun_init(&wsrd->ipv6.tun, wsrd->config.tun_autoconf ? TUN_AUTOCONF : 0);
     tun_sysctl_set("/proc/sys/net/ipv6/conf", wsrd->ipv6.tun.ifname, "accept_ra", "0");
     tun_sysctl_set("/proc/sys/net/ipv6/conf", wsrd->ipv6.tun.ifname, "hop_limit", "100");
 

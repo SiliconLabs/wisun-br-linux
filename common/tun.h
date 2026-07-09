@@ -32,11 +32,13 @@ struct tun_ctx {
     unsigned int nlseq;
 };
 
+#define TUN_AUTOCONF 0x01
+
 // ip tuntap add dev [tun->ifname] mode tun
-// if (autoconf)
+// if (flags & TUN_AUTOCONF)
 //     ip link set dev [tun->ifname] mtu 1280 txqueuelen 10 addrgenmode none
 //     ip link set dev [tun->ifname] up
-void tun_init(struct tun_ctx *tun, bool autoconf);
+void tun_init(struct tun_ctx *tun, int flags);
 
 // ip addr add dev [tun->ifname] [addr]/[prefix_len]
 void tun_addr_add(struct tun_ctx *tun, const struct in6_addr *addr, uint8_t prefix_len);

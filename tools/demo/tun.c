@@ -146,7 +146,7 @@ int main()
     int ret, sockfd;
     size_t buf_len;
 
-    tun_init(&tun, true);
+    tun_init(&tun, TUN_AUTOCONF);
 
     inet_pton(AF_INET6, "fe80::200:5eef:1000:1", addr_linklocal.s6_addr);
     tun_addr_add(&tun, &addr_linklocal, 64);
