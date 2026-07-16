@@ -21,20 +21,12 @@
     child LFN.
   - `wsbrd`: Fix DAO parsing with unsupported RPL options: a RPL Target
     Descriptor option could cause the parser to ignore following options.
-  - `wsbrd`: Fix invalid PAN ID insertion in LTS frames.
-  - `wsbrd`: Fix memory leak when loading IPv6 neighbors from storage upon
-    reboot.
   - `wsbrd`: Fix not inserting POM-IE with single PhyModeId in PA frames.
   - `wsbrd`: `allowed_channels` is no longer applied to broadcast when not in
     single channel mode.
-  - `wsrd`: Do not use fixed channel when reconnecting. This would happen when
-    the first PAN selection failed, and frequency hopping would never be
-    re-enabled after progressing to the next join state.
   - `wsrd`: Leave operational state when current parents become unreachable:
     previously new parents may be immediately selected, causing a transition
     period without any valid routing state.
-  - `wsrd`: Fix assertion failure when transitioning from reconnect to
-    authenticate state.
   - `wsrd`: Fix DAO No Path transmission during disconnection procedure: it
     would previously only go out if the border router was a RPL neighbor.
   - `wsrd`: Honor Silicon Labs Child Metrics IE when selecting RPL parents:
@@ -43,6 +35,17 @@
   - `silabs-ws-dc`: Retry failed link maintenance Neighbor Solicitations
     before closing the connection: a single transmission failure no longer
     drops the link.
+
+v2.10.2
+-------
+  - `wsbrd`: Fix invalid PAN ID insertion in LTS frames.
+  - `wsbrd`: Fix memory leak when loading IPv6 neighbors from storage upon
+    reboot.
+  - `wsrd`: Do not use fixed channel when reconnecting. This would happen when
+    the first PAN selection failed, and frequency hopping would never be
+    re-enabled after progressing to the next join state.
+  - `wsrd`: Fix assertion failure when transitioning from reconnect to
+    authenticate state.
 
 v2.10.1
 -------
