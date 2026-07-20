@@ -46,18 +46,23 @@ static void auth_storage_load_group(struct auth_ctx *auth, struct auth_gtk_group
     uint64_t now_ms = time_now_ms(CLOCK_MONOTONIC);
     uint8_t slot_next;
 
-    if (storage_offset_ms > next_installation_ts_ms || now_ms > next_installation_ts_ms - storage_offset_ms) {
-        WARN("sec: next %s installation missed, installing new key", tr_gtk);
-        if (ws_gtk_installed(&auth->gtks[slot_latest]))
-            slot_next = auth_gtk_slot_next(slot_latest);
-        else
-            slot_next = auth_gtk_slot_next(gtk_group->slot_active);
-        auth_install_gtk(auth, gtk_group, slot_next, NULL);
-    } else {
-        timer_start_abs(&auth->timer_group, &gtk_group->install_timer, next_installation_ts_ms - storage_offset_ms);
-        TRACE(TR_SECURITY, "sec: next %s installation=%"PRIu64, tr_gtk,
-              gtk_group->install_timer.expire_ms / 1000);
+    if (next_installation_ts_ms) {
+        if (storage_offset_ms > next_installation_ts_ms ||
+            now_ms > next_installation_ts_ms - storage_offset_ms) {
+            WARN("sec: next %s installation missed, installing new key", tr_gtk);
+            if (ws_gtk_installed(&auth->gtks[slot_latest]))
+                slot_next = auth_gtk_slot_next(slot_latest);
+            else
+                slot_next = auth_gtk_slot_next(gtk_group->slot_active);
+            auth_install_gtk(auth, gtk_group, slot_next, NULL);
+        } else {
+            timer_start_abs(&auth->timer_group, &gtk_group->install_timer,
+                            next_installation_ts_ms - storage_offset_ms);
+            TRACE(TR_SECURITY, "sec: next %s installation=%"PRIu64, tr_gtk,
+                  gtk_group->install_timer.expire_ms / 1000);
+        }
     }
+
     if (storage_offset_ms > next_activation_ts_ms || now_ms > next_activation_ts_ms - storage_offset_ms) {
         WARN("sec: next %s activation missed, activating new key", tr_gtk);
         gtk_group->slot_active = auth_gtk_slot_next(gtk_group->slot_active);
