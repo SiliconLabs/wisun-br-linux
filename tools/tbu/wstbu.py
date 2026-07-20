@@ -220,6 +220,15 @@ def run_mode(mode: int):
     elif mode == 1:
         if sub_process:
             subscription_frame_restart(*sub_process.args)
+        # If restarted from suspend state, delete hardcoded keys from config
+        # since they are loaded from cache.
+        if os.path.isfile(os.path.join(wsbrd.config['storage_prefix'], 'network_keys')):
+            for i in range(4):
+                if f'gtk[{i}]' in wsbrd.config:
+                    del wsbrd.config[f'gtk[{i}]']
+            for i in range(3):
+                if f'lgtk[{i}]' in wsbrd.config:
+                    del wsbrd.config[f'lgtk[{i}]']
         configutils.write('/etc/wsbrd.conf', **wsbrd.config)
         wsbrd.service.start('fail')
         while wsbrd.service.active_state == 'activating':
