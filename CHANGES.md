@@ -1,3 +1,6 @@
+  - `wsbrd`: Allow ARIB regulation with FSK FEC: this config is valid as long
+    as care is taken regarding packet sizes and TX budget restriction imposed
+    by regulation.
   - `wsbrd`: Fix invalid PAN ID insertion in LTS frames.
   - `wsbrd`: Fix memory leak when loading IPv6 neighbors from storage upon
     reboot.

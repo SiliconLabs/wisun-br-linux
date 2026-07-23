@@ -209,7 +209,6 @@ void parse_commandline(struct wsbrd_conf *config, int argc, char *argv[],
         { "delete-storage", no_argument,    0,  'D' },
         { 0,             0,                 0,   0  }
     };
-    const struct phy_params *phy_params;
     struct storage_parse_info info = {
         .filename = "command line",
     };
@@ -372,9 +371,6 @@ void parse_commandline(struct wsbrd_conf *config, int argc, char *argv[],
         FATAL(1, "ARIB is only supported with Japanese regulation domain");
     if (config->ws_regdb.reg_domain == REG_DOMAIN_IN && config->ws_regional_regulation != HIF_REG_WPC)
         WARN("domain = IN used without regional_regulation = wpc");
-    phy_params = ws_regdb_phy_params(config->ws_regdb.phy_mode_id, config->ws_regdb.phy_op_mode);
-    if (config->ws_regional_regulation == HIF_REG_ARIB && phy_params && phy_params->fec)
-        FATAL(1, "ARIB is not supported with FSK FEC");
     if (config->enable_ffn10 && config->enable_lfn)
         WARN("mixing enable_lfn and enable_ffn10 is unreliable and insecure");
     if (!config->ws_regdb.chan_plan_id && config->enable_lfn)
