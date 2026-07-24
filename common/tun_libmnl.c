@@ -11,7 +11,10 @@
  *
  * [1]: https://www.silabs.com/about-us/legal/master-software-license-agreement
  */
+#include <linux/tc_act/tc_skbedit.h>
 #include <linux/rtnetlink.h>
+#include <linux/if_ether.h>
+#include <linux/pkt_cls.h>
 #include <libmnl/libmnl.h>
 #include <errno.h>
 
@@ -36,7 +39,7 @@ static int tun_nlsend(struct tun_ctx *tun, mnl_cb_t recv_cb)
     return ret < 0 ? -errno : 0;
 }
 
-#define xtun_nlsend(tun, recv_cb, err_warn) do { \
+#define xtun_nlsend(tun, recv_cb, err_warn) ({ \
     int _ret; \
     \
     _ret = tun_nlsend((tun), (recv_cb)); \
@@ -46,7 +49,8 @@ static int tun_nlsend(struct tun_ctx *tun, mnl_cb_t recv_cb)
         else \
             FATAL(2, "%s: %s", __func__, strerror(-_ret)); \
     } \
-} while (0)
+    _ret; \
+})
 
 // ip link set dev [tun->ifname] mtu 1280 txqueuelen 10 addrgenmode none
 // ip link set dev [tun->ifname] up
@@ -247,6 +251,86 @@ void tun_neigh_del_proxy(struct tun_ctx *tun, const struct in6_addr *addr, int i
     tun_neigh_build_proxy(tun, addr, ifindex);
     tun->nlbuf->nlmsg_type = RTM_DELNEIGH;
     xtun_nlsend(tun, NULL, ENOENT);
+}
+
+// tc qdisc add dev [tun->ifname] clsact
+void tun_qdisc_add(struct tun_ctx *tun)
+{
+    struct tcmsg *tcm;
+
+    mnl_nlmsg_put_header(tun->nlbuf);
+    tun->nlbuf->nlmsg_type = RTM_NEWQDISC;
+    tun->nlbuf->nlmsg_flags = NLM_F_REQUEST | NLM_F_ACK | NLM_F_CREATE | NLM_F_REPLACE;
+    tcm = mnl_nlmsg_put_extra_header(tun->nlbuf, sizeof(struct tcmsg));
+    tcm->tcm_family  = AF_UNSPEC;
+    tcm->tcm_ifindex = tun->ifindex;
+    tcm->tcm_handle  = TC_H_MAKE(TC_H_CLSACT, 0);
+    tcm->tcm_parent  = TC_H_CLSACT;
+    tcm->tcm_info    = 0;
+    mnl_attr_put_str(tun->nlbuf, TCA_KIND, "clsact");
+    xtun_nlsend(tun, NULL, 0);
+}
+
+// tc filter add dev [tun->ifname] egress protocol ipv6 flower
+//               ip_proto [ipproto] [arg]
+//               action skbedit priority [prio]
+static void tun_filter_add(struct tun_ctx *tun, uint32_t prio,
+                           uint8_t ipproto, void *arg)
+{
+    struct nlattr *nla[4];
+    struct tcmsg *tcm;
+    int i = 0;
+    int ret;
+
+    mnl_nlmsg_put_header(tun->nlbuf);
+    tun->nlbuf->nlmsg_type = RTM_NEWTFILTER;
+    tun->nlbuf->nlmsg_flags = NLM_F_REQUEST | NLM_F_ACK | NLM_F_CREATE | NLM_F_REPLACE;
+    tcm = mnl_nlmsg_put_extra_header(tun->nlbuf, sizeof(struct tcmsg));
+    tcm->tcm_family  = AF_UNSPEC;
+    tcm->tcm_ifindex = tun->ifindex;
+    tcm->tcm_handle  = 0;
+    tcm->tcm_parent  = TC_H_MAKE(TC_H_CLSACT, TC_H_MIN_EGRESS);
+    tcm->tcm_info    = TC_H_MAKE(0 << 16, htons(ETH_P_IPV6));
+    mnl_attr_put_str(tun->nlbuf, TCA_KIND, "flower");
+    nla[i++] = mnl_attr_nest_start(tun->nlbuf, TCA_OPTIONS);
+    mnl_attr_put_u16(tun->nlbuf, TCA_FLOWER_KEY_ETH_TYPE, htons(ETH_P_IPV6));
+    mnl_attr_put_u8(tun->nlbuf, TCA_FLOWER_KEY_IP_PROTO, ipproto);
+    switch (ipproto) {
+    case IPPROTO_UDP:
+        mnl_attr_put_u16(tun->nlbuf, TCA_FLOWER_KEY_UDP_DST, htons(*(uint16_t *)arg));
+        break;
+    case IPPROTO_ICMPV6:
+        mnl_attr_put_u8(tun->nlbuf, TCA_FLOWER_KEY_ICMPV6_TYPE, ((uint8_t *)arg)[0]);
+        mnl_attr_put_u8(tun->nlbuf, TCA_FLOWER_KEY_ICMPV6_CODE, ((uint8_t *)arg)[1]);
+        break;
+    default:
+        BUG();
+    }
+    nla[i++] = mnl_attr_nest_start(tun->nlbuf, TCA_FLOWER_ACT);
+    nla[i++] = mnl_attr_nest_start(tun->nlbuf, 1);
+    mnl_attr_put_str(tun->nlbuf, TCA_ACT_KIND, "skbedit");
+    nla[i++] = mnl_attr_nest_start(tun->nlbuf, TCA_ACT_OPTIONS);
+    mnl_attr_put(tun->nlbuf, TCA_SKBEDIT_PARMS, sizeof(struct tc_skbedit),
+                 &(struct tc_skbedit){ .action = TC_ACT_PIPE });
+    BUG_ON(prio >= ARRAY_SIZE(tun->fd));
+    mnl_attr_put_u32(tun->nlbuf, TCA_SKBEDIT_PRIORITY, prio);
+    mnl_attr_nest_end(tun->nlbuf, nla[--i]);
+    mnl_attr_nest_end(tun->nlbuf, nla[--i]);
+    mnl_attr_nest_end(tun->nlbuf, nla[--i]);
+    mnl_attr_nest_end(tun->nlbuf, nla[--i]);
+    ret = xtun_nlsend(tun, NULL, ENOENT);
+    if (ret == -ENOENT)
+        WARN("traffic classification requires NET_CLS_FLOWER and NET_ACT_SKBEDIT");
+}
+
+void tun_filter_add_udp(struct tun_ctx *tun, uint32_t prio, uint16_t dst_port)
+{
+    tun_filter_add(tun, prio, IPPROTO_UDP, &dst_port);
+}
+
+void tun_filter_add_icmp6(struct tun_ctx *tun, uint32_t prio, uint8_t type, uint8_t code)
+{
+    tun_filter_add(tun, prio, IPPROTO_ICMPV6, (uint8_t[]){ type, code });
 }
 
 void tun_impl_init(struct tun_ctx *tun)

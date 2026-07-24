@@ -33,7 +33,9 @@
 #include "common/tun.h"
 #include "common/specs/ipv6.h"
 #include "ipv6/ipv6.h"
+#include "common/specs/dhcpv6.h"
 #include "common/specs/icmpv6.h"
+#include "common/specs/rpl.h"
 
 #include "6lowpan/lowpan_adaptation_interface.h"
 #include "net/protocol.h"
@@ -81,6 +83,10 @@ void wsbr_tun_init(struct wsbr_ctxt *ctxt)
         tun_addr_add(&ctxt->net_if.tun, &addr, ctxt->config.neighbor_proxy[0] ? 128 : 64);
         if (ctxt->config.neighbor_proxy[0])
             tun_neigh_add_proxy(&ctxt->net_if.tun, &addr, ctxt->net_if.ndp_proxy_ifindex);
+
+        tun_qdisc_add(&ctxt->net_if.tun);
+        tun_filter_add_udp(&ctxt->net_if.tun, 1, DHCPV6_CLIENT_UDP_PORT);
+        tun_filter_add_icmp6(&ctxt->net_if.tun, 1, ICMPV6_TYPE_RPL, RPL_CODE_DAO_ACK);
     }
 
     tun_sysctl_set("/proc/sys/net/ipv6/conf", ctxt->net_if.tun.ifname, "accept_ra", "0");

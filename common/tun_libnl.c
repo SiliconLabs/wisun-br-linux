@@ -251,3 +251,18 @@ void tun_impl_init(struct tun_ctx *tun)
     ret = nl_connect(tun->nlsock, NETLINK_ROUTE);
     FATAL_ON(ret < 0, 2, "nl_connect NETLINK_ROUTE: %s", nl_geterror(ret));
 }
+
+void tun_qdisc_add(struct tun_ctx *tun)
+{
+    WARN("traffic classification requires libmnl");
+}
+
+void tun_filter_add_udp(struct tun_ctx *tun, uint32_t prio, uint16_t dst_port)
+{
+    // empty
+}
+
+void tun_filter_add_icmp6(struct tun_ctx *tun, uint32_t prio, uint8_t type, uint8_t code)
+{
+    // empty
+}

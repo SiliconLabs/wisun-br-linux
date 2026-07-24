@@ -68,6 +68,18 @@ void tun_neigh_del_proxy(struct tun_ctx *tun, const struct in6_addr *addr, int i
 void tun_sysctl_set(const char *dir, const char *ifname,
                     const char *key, const char *val);
 
+// tc qdisc add dev [tun->ifname] clsact
+void tun_qdisc_add(struct tun_ctx *tun);
+
+// tc filter add dev [tun->ifname] egress protocol ipv6 flower
+//               ip_proto udp dst_port [dst_port]
+//               action skbedit priority [prio]
+void tun_filter_add_udp(struct tun_ctx *tun, uint32_t prio, uint16_t dst_port);
+// tc filter add dev [tun->ifname] egress protocol ipv6 flower
+//               ip_proto icmpv6 type [type] code [code]
+//               action skbedit priority [prio]
+void tun_filter_add_icmp6(struct tun_ctx *tun, uint32_t prio, uint8_t type, uint8_t code);
+
 // Internal APIs
 void tun_impl_init(struct tun_ctx *tun);
 void tun_link_init(struct tun_ctx *tun);
