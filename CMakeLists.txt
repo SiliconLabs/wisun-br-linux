@@ -123,6 +123,9 @@ pkg_check_modules(LIBSYSTEMD           IMPORTED_TARGET libsystemd)
 pkg_check_modules(LIBNL_ROUTE REQUIRED IMPORTED_TARGET libnl-route-3.0)
 pkg_check_modules(LIBMOSQUITTO         IMPORTED_TARGET libmosquitto)
 
+set(TUN_IMPL_C common/tun_libnl.c)
+set(TUN_IMPL_LIB PkgConfig::LIBNL_ROUTE)
+
 add_compile_definitions(_GNU_SOURCE)
 add_compile_definitions(_DEFAULT_SOURCE)
 
@@ -230,6 +233,7 @@ add_library(libwsbrd STATIC
     common/rcp_api.c
     common/timer.c
     common/tun.c
+    ${TUN_IMPL_C}
     app_wsbrd/6lowpan/lowpan_adaptation_interface.c
     app_wsbrd/6lowpan/bootstraps/protocol_6lowpan.c
     app_wsbrd/6lowpan/fragmentation/cipv6_fragmenter.c
@@ -265,8 +269,7 @@ target_include_directories(libwsbrd PRIVATE
 )
 # target_compile_definitions(libwsbrd PRIVATE EXTRA_DEBUG_INFO)
 target_link_options(libwsbrd PUBLIC -Wl,--wrap=time) # Required by common/capture.c
-target_link_libraries(libwsbrd PRIVATE PkgConfig::LIBNL_ROUTE)
-target_link_libraries(libwsbrd PRIVATE MbedTLS::mbedtls)
+target_link_libraries(libwsbrd PRIVATE MbedTLS::mbedtls ${TUN_IMPL_LIB})
 target_compile_definitions(libwsbrd PUBLIC HAVE_MBEDTLS)
 if(LIBCAP_FOUND)
     target_compile_definitions(libwsbrd PRIVATE HAVE_LIBCAP)
@@ -378,11 +381,12 @@ if(COMPILE_WSRD)
         common/time_extra.c
         common/trickle.c
         common/tun.c
+        ${TUN_IMPL_C}
         version.c
     )
     target_include_directories(libwsrd PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_options(libwsrd PUBLIC -Wl,--wrap=time) # Required by common/capture.c
-    target_link_libraries(libwsrd PUBLIC MbedTLS::mbedtls PkgConfig::LIBNL_ROUTE)
+    target_link_libraries(libwsrd PUBLIC MbedTLS::mbedtls ${TUN_IMPL_LIB})
     target_compile_definitions(libwsrd PUBLIC HAVE_MBEDTLS)
     if(LIBCAP_FOUND)
         target_compile_definitions(libwsrd PRIVATE HAVE_LIBCAP)
@@ -597,11 +601,12 @@ if(COMPILE_DEVTOOLS)
         common/time_extra.c
         common/timer.c
         common/tun.c
+        ${TUN_IMPL_C}
     )
 
     target_include_directories(libdc PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_options(libdc PUBLIC -Wl,--wrap=time) # Required by common/capture.c
-    target_link_libraries(libdc PUBLIC MbedTLS::mbedtls PkgConfig::LIBNL_ROUTE)
+    target_link_libraries(libdc PUBLIC MbedTLS::mbedtls ${TUN_IMPL_LIB})
     target_compile_definitions(libdc PUBLIC HAVE_MBEDTLS)
     if(LIBCAP_FOUND)
         target_compile_definitions(libdc PRIVATE HAVE_LIBCAP)
@@ -803,10 +808,11 @@ if(COMPILE_DEMOS)
         common/bits.c
         common/log.c
         common/tun.c
+        ${TUN_IMPL_C}
         tools/demo/tun.c
     )
     target_include_directories(demo-tun PRIVATE ${CMAKE_CURRENT_LIST_DIR})
-    target_link_libraries(demo-tun PRIVATE PkgConfig::LIBNL_ROUTE)
+    target_link_libraries(demo-tun PRIVATE ${TUN_IMPL_LIB})
 
     add_executable(demo-eapol
         app_wsrd/supplicant/supplicant.c

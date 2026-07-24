@@ -62,4 +62,9 @@ void tun_neigh_del_proxy(struct tun_ctx *tun, const struct in6_addr *addr, int i
 void tun_sysctl_set(const char *dir, const char *ifname,
                     const char *key, const char *val);
 
+// Internal APIs
+void tun_impl_init(struct tun_ctx *tun);
+void tun_link_init(struct tun_ctx *tun);
+void tun_link_check(struct tun_ctx *tun);
+
 #endif
