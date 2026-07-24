@@ -18,7 +18,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-struct nl_sock;
+struct nlmsghdr;
 struct in6_addr;
 
 struct tun_ctx {
@@ -26,7 +26,10 @@ struct tun_ctx {
     int  ifindex;
     int  fd;
     int  mc_sockfd;
-    struct nl_sock *nlsock;
+
+    void *nlsock;
+    struct nlmsghdr *nlbuf;
+    unsigned int nlseq;
 };
 
 // ip tuntap add dev [tun->ifname] mode tun
