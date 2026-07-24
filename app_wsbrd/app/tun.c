@@ -23,12 +23,6 @@
 #include <netinet/icmp6.h>
 #include <netinet/tcp.h>
 #include <netinet/udp.h>
-#include <netlink/netlink.h>
-#include <netlink/route/link.h>
-#include <netlink/route/addr.h>
-#include <netlink/route/route.h>
-#include <netlink/route/neighbour.h>
-#include <netlink/route/link/inet6.h>
 #include <arpa/inet.h>
 #include "common/bits.h"
 #include "common/capture.h"
