@@ -233,10 +233,11 @@ Then, `wsbrd` needs some permissions to a initialize network resources
     neighbor proxy entries.
   - `CAP_NET_BIND_SERVICE`: Open sockets on privileged ports (DHCPv6).
   - `CAP_NET_RAW`: Join multicast groups, open ICMPv6 socket for RPL.
+  - `CAP_SYS_ADMIN`: Load eBPF program for traffic classification.
 
 They can be assigned to the `wsbrd` binary using:
 
-    sudo setcap "cap_net_admin,cap_net_bind_service,cap_net_raw=+ep" $(which wsbrd)
+    sudo setcap cap_net_admin,cap_net_bind_service,cap_net_raw,cap_sys_admin=+ep $(which wsbrd)
 
 [capabilities]: https://man7.org/linux/man-pages/man7/capabilities.7.html
 

@@ -13,8 +13,10 @@
  */
 #include <netinet/in.h>
 #include <linux/if_tun.h>
+#include <linux/bpf.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
+#include <syscall.h>
 #include <fcntl.h>
 #include <errno.h>
 #include <ifaddrs.h>
@@ -27,6 +29,54 @@
 #include "common/netinet_in_extra.h"
 
 #include "tun.h"
+
+static int bpf(int cmd, union bpf_attr *attr, unsigned int attr_len)
+{
+    return syscall(SYS_bpf, cmd, attr, attr_len);
+}
+
+static int bpf_prog_load(enum bpf_prog_type prog_type,
+                         const struct bpf_insn *prog, uint32_t prog_len,
+                         const char *license)
+{
+    union bpf_attr attr = {
+        .prog_type = prog_type,
+        .insn_cnt  = prog_len,
+        .insns     = (uintptr_t)prog,
+        .license   = (uintptr_t)license,
+    };
+
+    return bpf(BPF_PROG_LOAD, &attr, sizeof(attr));
+}
+
+static void tun_set_steering(struct tun_ctx *tun)
+{
+    /*
+     * This eBPF program maps directly the buffer priority to the queue index.
+     * Priorities greater than the queue count n are wrapped modulo n.
+     *
+     * uint32_t select_queue(struct __skb_buff *skb)
+     * {
+     *     return skb->priority;
+     * }
+     */
+    struct bpf_insn prog[] = {
+        // r0 = skb->priority;
+        { .code = BPF_LDX | BPF_W | BPF_MEM,
+          .dst_reg = BPF_REG_0, .src_reg = BPF_REG_1,
+          .off = offsetof(struct __sk_buff, priority) },
+        // return r0;
+        { .code = BPF_JMP | BPF_EXIT },
+    };
+    int prog_fd, ret;
+
+    prog_fd = bpf_prog_load(BPF_PROG_TYPE_SOCKET_FILTER,
+                            prog, ARRAY_SIZE(prog), "MSLA");
+    FATAL_ON(prog_fd < 0, 1, "bpf_prog_load: %m");
+
+    ret = ioctl(tun->fd[0], TUNSETSTEERINGEBPF, &prog_fd);
+    FATAL_ON(ret < 0, 1, "ioctl TUNSETSTEERINGEBPF: %m");
+}
 
 // ip tuntap add dev [tun->ifname] mode tun [multiq ? multi_queue]
 static void tun_open(struct tun_ctx *tun, bool multiq)
@@ -50,6 +100,9 @@ static void tun_open(struct tun_ctx *tun, bool multiq)
     strcpy(tun->ifname, ifr.ifr_name);
     tun->ifindex = if_nametoindex(tun->ifname);
     FATAL_ON(!tun->ifindex, 2, "if_nametoindex %s: %m", tun->ifname);
+
+    if (multiq)
+        tun_set_steering(tun);
 }
 
 static int tun_addr_get(struct tun_ctx *tun, struct in6_addr *addr,
