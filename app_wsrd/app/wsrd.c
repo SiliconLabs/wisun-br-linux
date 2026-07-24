@@ -800,7 +800,7 @@ int wsrd_main(int argc, char *argv[])
     pfd[POLLFD_RCP].events = POLLIN;
     pfd[POLLFD_TIMER].fd = timer_fd();
     pfd[POLLFD_TIMER].events = POLLIN;
-    pfd[POLLFD_TUN].fd = wsrd->ipv6.tun.fd;
+    pfd[POLLFD_TUN].fd = wsrd->ipv6.tun.fd[0];
     pfd[POLLFD_TUN].events = POLLIN;
     pfd[POLLFD_RPL].events = POLLIN;
     pfd[POLLFD_DHCP].fd = wsrd->ipv6.dhcp.fd;

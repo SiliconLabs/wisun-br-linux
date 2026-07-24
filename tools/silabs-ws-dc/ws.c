@@ -294,7 +294,7 @@ static void ws_recv_6lowpan(struct dc *dc, const uint8_t *buf, size_t buf_len,
     TRACE(TR_IPV6, "rx-ipv6 src=%s dst=%s", tr_ipv6(hdr.ip6_src.s6_addr), tr_ipv6(hdr.ip6_dst.s6_addr));
     TRACE(TR_TUN, "tx-tun: %zu bytes", pktbuf_len(&pktbuf));
 
-    ret = write(dc->tun.fd, pktbuf.buf + pktbuf.offset_head, pktbuf_len(&pktbuf));
+    ret = write(dc->tun.fd[0], pktbuf.buf + pktbuf.offset_head, pktbuf_len(&pktbuf));
     if (ret < 0)
         WARN("write tun : %m");
     else if (ret != pktbuf_len(&pktbuf))
@@ -451,7 +451,7 @@ void ws_recvfrom_tun(struct dc *dc)
     ssize_t size;
 
     pktbuf_push_tail(&pktbuf, NULL, 1500);
-    size = read(dc->tun.fd, pktbuf_head(&pktbuf), pktbuf_len(&pktbuf));
+    size = read(dc->tun.fd[0], pktbuf_head(&pktbuf), pktbuf_len(&pktbuf));
     if (size < 0) {
         WARN("%s read: %m", __func__);
         goto err;

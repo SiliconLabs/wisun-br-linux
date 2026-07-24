@@ -134,7 +134,7 @@ static void ipv6_sendto_tun(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf)
     ssize_t ret;
 
     TRACE(TR_TUN, "tx-tun: %zu bytes", pktbuf_len(pktbuf));
-    ret = write(ipv6->tun.fd, pktbuf_head(pktbuf), pktbuf_len(pktbuf));
+    ret = write(ipv6->tun.fd[0], pktbuf_head(pktbuf), pktbuf_len(pktbuf));
     if (ret < 0)
         WARN("write tun : %m");
     else if (ret != pktbuf_len(pktbuf))
@@ -501,7 +501,7 @@ void ipv6_recvfrom_tun(struct ipv6_ctx *ipv6)
     ssize_t size;
 
     pktbuf_push_tail(&pktbuf, NULL, 1500);
-    size = read(ipv6->tun.fd, pktbuf_head(&pktbuf), pktbuf_len(&pktbuf));
+    size = read(ipv6->tun.fd[0], pktbuf_head(&pktbuf), pktbuf_len(&pktbuf));
     if (size < 0) {
         WARN("%s read: %m", __func__);
         goto err;

@@ -98,7 +98,7 @@ static void tun_recv(struct tun_ctx *tun)
     uint8_t buf[1500];
     ssize_t size;
 
-    size = read(tun->fd, buf, sizeof(buf));
+    size = read(tun->fd[0], buf, sizeof(buf));
     FATAL_ON(size < 0, 2, "%s: read: %m", __func__);
     INFO("rx-tun: %zi bytes", size);
     hexdump(buf, size);
@@ -162,18 +162,18 @@ int main()
     usleep(1000);
 
     buf_len = pkt_build_icmp(buf, &src, &addr_linklocal);
-    ret = write(tun.fd, buf, buf_len);
+    ret = write(tun.fd[0], buf, buf_len);
     FATAL_ON(ret != buf_len, 2, "write: %m");
     INFO("tx-tun: %zu bytes (icmp echo)", buf_len);
     hexdump(buf, buf_len);
 
     buf_len = pkt_build_udp(buf, &src, &addr_linklocal);
-    ret = write(tun.fd, buf, buf_len);
+    ret = write(tun.fd[0], buf, buf_len);
     FATAL_ON(ret != buf_len, 2, "write: %m");
     INFO("tx-tun: %zu bytes (udp echo)", buf_len);
     hexdump(buf, buf_len);
 
-    pfd[PFD_TUN].fd        = tun.fd;
+    pfd[PFD_TUN].fd        = tun.fd[0];
     pfd[PFD_TUN].events    = POLLIN;
     pfd[PFD_SOCKET].fd     = sockfd;
     pfd[PFD_SOCKET].events = POLLIN;

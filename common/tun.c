@@ -23,23 +23,29 @@
 #include <unistd.h>
 
 #include "common/log.h"
+#include "common/memutils.h"
 #include "common/netinet_in_extra.h"
 
 #include "tun.h"
 
-// ip tuntap add dev [tun->ifname] mode tun
-static void tun_open(struct tun_ctx *tun)
+// ip tuntap add dev [tun->ifname] mode tun [multiq ? multi_queue]
+static void tun_open(struct tun_ctx *tun, bool multiq)
 {
     struct ifreq ifr = { };
     int ret;
 
-    tun->fd = open("/dev/net/tun", O_RDWR);
-    FATAL_ON(tun->fd < 0, 2, "open /dev/net/tun: %m");
-
     ifr.ifr_flags = IFF_TUN | IFF_NO_PI;
+    if (multiq)
+        ifr.ifr_flags |= IFF_MULTI_QUEUE;
     strcpy(ifr.ifr_name, tun->ifname);
-    ret = ioctl(tun->fd, TUNSETIFF, &ifr);
-    FATAL_ON(ret < 0, 2, "ioctl TUNSETIFF: %m");
+
+    for (int i = 0; i < (multiq ? ARRAY_SIZE(tun->fd) : 1); i++) {
+        tun->fd[i] = open("/dev/net/tun", O_RDWR);
+        FATAL_ON(tun->fd[i] < 0, 2, "open /dev/net/tun: %m");
+
+        ret = ioctl(tun->fd[i], TUNSETIFF, &ifr);
+        FATAL_ON(ret < 0, 2, "ioctl TUNSETIFF: %m");
+    }
 
     strcpy(tun->ifname, ifr.ifr_name);
     tun->ifindex = if_nametoindex(tun->ifname);
@@ -141,7 +147,7 @@ void tun_sysctl_set(const char *dir, const char *ifname,
 
 void tun_init(struct tun_ctx *tun, int flags)
 {
-    tun_open(tun);
+    tun_open(tun, flags & TUN_MULTIQ);
     tun_impl_init(tun);
 
     if (flags & TUN_AUTOCONF)

@@ -176,7 +176,7 @@ struct wsbr_ctxt g_ctxt = {
     .rcp.bus.fd = -1,
     .dhcp_server.fd = -1,
     .net_if.rpl_root.sockfd = -1,
-    .net_if.tun.fd = -1,
+    .net_if.tun.fd = { -1, -1 },
 
     .net_if.auth = &g_ctxt.auth,
     .auth.cfg = &g_ctxt.config.auth,
@@ -543,7 +543,7 @@ static void wsbr_fds_init(struct wsbr_ctxt *ctxt)
     ctxt->fds[POLLFD_DBUS].events = POLLIN;
     ctxt->fds[POLLFD_RCP].fd = ctxt->rcp.bus.fd;
     ctxt->fds[POLLFD_RCP].events = POLLIN;
-    ctxt->fds[POLLFD_TUN].fd = ctxt->net_if.tun.fd;
+    ctxt->fds[POLLFD_TUN].fd = ctxt->net_if.tun.fd[0];
     ctxt->fds[POLLFD_TUN].events = 0;
     ctxt->fds[POLLFD_TIMER].fd = timer_fd();
     ctxt->fds[POLLFD_TIMER].events = POLLIN;

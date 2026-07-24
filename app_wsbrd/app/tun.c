@@ -47,7 +47,7 @@ ssize_t wsbr_tun_write(uint8_t *buf, uint16_t len)
     struct wsbr_ctxt *ctxt = &g_ctxt;
     ssize_t ret;
 
-    ret = xwrite(ctxt->net_if.tun.fd, buf, len);
+    ret = xwrite(ctxt->net_if.tun.fd[0], buf, len);
     TRACE(TR_TUN, "tx-tun: %u bytes", len);
     if (ret < 0)
         WARN("%s: write: %m", __func__);
@@ -68,7 +68,7 @@ void wsbr_tun_init(struct wsbr_ctxt *ctxt)
         FATAL_ON(!ctxt->net_if.ndp_proxy_ifindex, 2,
                  "if_nametoindex %s: %m", ctxt->config.neighbor_proxy);
     }
-    capture_register_netfd(ctxt->net_if.tun.fd);
+    capture_register_netfd(ctxt->net_if.tun.fd[0]);
 
     if (ctxt->config.tun_autoconf) {
         memcpy(addr.s6_addr + 8, &ctxt->rcp.eui64, 8);
@@ -130,7 +130,7 @@ void wsbr_tun_read(struct wsbr_ctxt *ctxt)
     uint8_t type;
 
     pktbuf_push_tail(&pktbuf, NULL, 1504); // Max ethernet frame size + TUN header
-    read_len = xread(ctxt->net_if.tun.fd, pktbuf_head(&pktbuf), pktbuf_len(&pktbuf));
+    read_len = xread(ctxt->net_if.tun.fd[0], pktbuf_head(&pktbuf), pktbuf_len(&pktbuf));
     if (read_len < 0) {
         WARN("%s: read: %m", __func__);
         goto cleanup;

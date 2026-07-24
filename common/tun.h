@@ -24,7 +24,7 @@ struct in6_addr;
 struct tun_ctx {
     char ifname[IF_NAMESIZE];
     int  ifindex;
-    int  fd;
+    int  fd[2];
     int  mc_sockfd;
 
     void *nlsock;
@@ -33,8 +33,9 @@ struct tun_ctx {
 };
 
 #define TUN_AUTOCONF 0x01
+#define TUN_MULTIQ   0x02 // Open a multiple queues tun->fd[i]
 
-// ip tuntap add dev [tun->ifname] mode tun
+// ip tuntap add dev [tun->ifname] mode tun [(flags & TUN_MULTIQ) ? multi_queue]
 // if (flags & TUN_AUTOCONF)
 //     ip link set dev [tun->ifname] mtu 1280 txqueuelen 10 addrgenmode none
 //     ip link set dev [tun->ifname] up

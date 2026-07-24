@@ -204,7 +204,7 @@ struct dc g_dc = {
     .probe_timer.callback = ws_on_probe_timer_timeout,
     .probe_timer.period_ms = DIRECT_CONNECT_SYNC_PERIOD_S * 1000,
 
-    .tun.fd = -1,
+    .tun.fd = { -1, -1 },
     // RFC 4944 5.3. Fragmentation Type and Header
     .lowpan_frag.reasm_timeout_ms = 60 * 1000,
 };
@@ -328,7 +328,7 @@ int dc_main(int argc, char *argv[])
     pfd[POLLFD_RCP].events = POLLIN;
     pfd[POLLFD_TIMER].fd = timer_fd();
     pfd[POLLFD_TIMER].events = POLLIN;
-    pfd[POLLFD_TUN].fd = dc->tun.fd;
+    pfd[POLLFD_TUN].fd = dc->tun.fd[0];
     pfd[POLLFD_TUN].events = POLLIN;
     pfd[POLLFD_DBUS].fd = dbus_get_fd();
     pfd[POLLFD_DBUS].events = POLLIN;
