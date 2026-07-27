@@ -427,8 +427,9 @@ void ws_neigh_lus_update(const struct ws_fhss_config *fhss_config,
 
 bool ws_neigh_duplicate_packet_check(struct ws_neigh *neigh, uint8_t mac_dsn, uint64_t rx_timestamp)
 {
-    // Note: 5s is arbitrary
-    if (neigh->last_dsn == mac_dsn && rx_timestamp - neigh->last_dsn_update_tstamp_us < 5 * 1000 * 1000)
+    // NOTE: Arbitrary window
+    if (neigh->last_dsn == mac_dsn &&
+        rx_timestamp - neigh->last_dsn_update_tstamp_us < 30 * 1000 * 1000)
         return false;
     neigh->last_dsn = mac_dsn;
     neigh->last_dsn_update_tstamp_us = rx_timestamp;
