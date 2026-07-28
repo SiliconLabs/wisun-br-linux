@@ -487,6 +487,7 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
             ipv6_addr_conv_iid_eui64(src_linklocal.s6_addr + 8, eui64.u8);
             ipv6_send_na_aro(ipv6, &src_linklocal, ns_target, &eui64, NDP_ARO_STATUS_REMOVED);
             timer_stop(&ipv6->timer_group, &nce->aro_lifetime);
+            return -EPERM;
         }
     }
     return 0;
