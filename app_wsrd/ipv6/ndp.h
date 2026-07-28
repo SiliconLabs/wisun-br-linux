@@ -25,6 +25,7 @@ struct ipv6_ctx;
 #include "common/timer.h"
 
 struct ipv6_ctx;
+struct ndp_opt_earo;
 
 /*
  * Neighbor Discovery Protocol (NDP) is defined in:
@@ -76,6 +77,8 @@ struct ipv6_neigh {
     bool ns_has_aro;
 
     int tid; // -1 if not set
+    bool na_earo_pending;
+
     struct rpl_neigh *rpl;
 
     SLIST_ENTRY(ipv6_neigh) link;
@@ -101,6 +104,10 @@ void ipv6_recv_ns(struct ipv6_ctx *ipv6,
                   const void *buf, size_t buf_len,
                   const struct in6_addr *src);
 void ipv6_recv_na(struct ipv6_ctx *ipv6, const void *buf, size_t buf_len, const struct in6_addr *src);
+void ipv6_send_na_aro(struct ipv6_ctx *ipv6,
+                      const struct in6_addr *dst,
+                      const struct in6_addr *target,
+                      const struct ndp_opt_earo *aro);
 
 /*
  * Neighbor Cache Refresh: send multicast NA(EARO) to request previous children

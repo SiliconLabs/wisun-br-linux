@@ -18,6 +18,7 @@
 #include <math.h>
 
 #include "common/ws/ws_neigh.h"
+#include "common/specs/ndp.h"
 #include "common/bits.h"
 #include "common/dbus.h"
 #include "common/iobuf.h"
@@ -408,6 +409,41 @@ void rpl_stop_dis(struct ipv6_ctx *ipv6)
     timer_stop(&ipv6->timer_group, &ipv6->rpl.parent_update_timer);
 }
 
+static void rpl_proxy_dao_ack(struct ipv6_ctx *ipv6, uint8_t status)
+{
+    struct in6_addr addr_linklocal = ipv6_prefix_linklocal;
+    struct ndp_opt_earo earo = { };
+    struct ipv6_neigh *nce;
+
+    /*
+     *   Wi-SUN FAN 1.1v11 6.2.3.1.4.2 LFN Neighbor Discovery
+     * Upon receipt of a RPL DAO-ACK for a proxied DAO, the Router parent MUST
+     * transmit a Neighbor Advertisement with Extended Address Registration
+     * Option to the LFN. [...]
+     * i.  The Status field MUST be [...] (set to 0 if the value of the
+     *     DAO-ACK Status Field is less than 128, or set to 2 otherwise)
+     * ii. The ‘R’ flag MUST be set to 1 if the value of the DAO-ACK Status
+     *     Field is less than 128.
+     */
+    earo.status = status & RPL_MASK_STATUS_U ?
+                  NDP_ARO_STATUS_NOMEM : NDP_ARO_STATUS_SUCCESS;
+    earo.flags = NDP_MASK_ARO_T;
+    if (!(status & RPL_MASK_STATUS_U))
+        earo.flags |= NDP_MASK_ARO_R;
+
+    SLIST_FOREACH(nce, &ipv6->neigh_cache, link) {
+        if (nce->tid < 0 || !nce->na_earo_pending)
+            continue;
+
+        ipv6_addr_conv_iid_eui64(addr_linklocal.s6_addr + 8, nce->eui64.u8);
+        earo.tid = nce->tid;
+        earo.lifetime_minutes = htons(timer_duration_ms(&nce->aro_lifetime) / 1000 / 60);
+        earo.eui64 = nce->eui64.be64;
+        ipv6_send_na_aro(ipv6, &addr_linklocal, &nce->gua, &earo);
+        nce->na_earo_pending = false;
+    }
+}
+
 static void rpl_dao_txalg_failure(struct rfc8415_txalg *txalg)
 {
     struct ipv6_ctx *ipv6 = container_of(txalg, struct ipv6_ctx, rpl.dao_txalg);
@@ -416,6 +452,11 @@ static void rpl_dao_txalg_failure(struct rfc8415_txalg *txalg)
     BUG_ON(!parent);
 
     TRACE(TR_RPL, "rpl: dao-ack failure");
+    /*
+     * TODO: Handle DAO failure with LFN children: try to reconnect and send
+     * NA(EARO) with R bit on success. Keep LFN children alive in the meantime.
+     */
+    //rpl_proxy_dao_ack(ipv6, RPL_MASK_STATUS_U);
     rpl_neigh_deny(ipv6, parent);
 }
 
@@ -868,6 +909,7 @@ static void rpl_recv_dao_ack(struct ipv6_ctx *ipv6, const uint8_t *buf, size_t b
             ipv6_own_aro_unregister(ipv6, nce);
         }
     }
+    rpl_proxy_dao_ack(ipv6, dao_ack->status);
     if (ipv6->rpl.on_dao_ack)
         ipv6->rpl.on_dao_ack(ipv6);
 }

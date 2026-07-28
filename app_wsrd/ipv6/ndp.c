@@ -84,10 +84,10 @@ static const struct nd_opt_hdr *ndp_opt_find(const void *opts, size_t opts_len, 
     return NULL;
 }
 
-static void ipv6_send_na_aro(struct ipv6_ctx *ipv6,
-                             const struct in6_addr *dst,
-                             const struct in6_addr *target,
-                             const struct ndp_opt_earo *aro)
+void ipv6_send_na_aro(struct ipv6_ctx *ipv6,
+                      const struct in6_addr *dst,
+                      const struct in6_addr *target,
+                      const struct ndp_opt_earo *aro)
 {
     struct in6_addr src = ipv6_prefix_linklocal;
     struct nd_neighbor_advert *na;
@@ -497,10 +497,12 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
         if (nce->tid < 0 && !rfc8415_txalg_stopped(&ipv6->rpl.dao_txalg))
             rfc8415_txalg_stop(&ipv6->rpl.dao_txalg);
         nce->tid = aro.tid;
+        nce->na_earo_pending = true;
         rpl_start_dao(ipv6);
     } else {
         WARN_ON(nce->tid >= 0, "recv ns(aro) after ns(earo)");
         nce->tid = -1;
+        nce->na_earo_pending = false;
     }
 
     return 0;
