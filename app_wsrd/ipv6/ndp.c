@@ -108,7 +108,8 @@ void ipv6_send_na_aro(struct ipv6_ctx *ipv6,
     na->nd_na_cksum = ipv6_cksum(&src, dst, IPPROTO_ICMPV6,
                                  pktbuf_head(&pktbuf), pktbuf_len(&pktbuf));
 
-    TRACE(TR_ICMP, "tx-icmp %-9s dst=%s status=%u", "na(aro)",
+    TRACE(TR_ICMP, "tx-icmp %-9s dst=%s status=%u",
+          ndp_is_earo(aro) ? "na(earo)" : "na(aro)",
           tr_ipv6(dst->s6_addr), aro->status);
     ipv6_push_hdr(&pktbuf, IPPROTO_ICMPV6, 255, &src, dst);
     ipv6_sendto_mac(ipv6, &pktbuf, NULL);
