@@ -87,12 +87,10 @@ static const struct nd_opt_hdr *ndp_opt_find(const void *opts, size_t opts_len, 
 static void ipv6_send_na_aro(struct ipv6_ctx *ipv6,
                              const struct in6_addr *dst,
                              const struct in6_addr *target,
-                             const struct eui64 *eui64,
-                             uint8_t status)
+                             const struct ndp_opt_earo *aro)
 {
     struct in6_addr src = ipv6_prefix_linklocal;
     struct nd_neighbor_advert *na;
-    struct ndp_opt_earo aro = { };
     struct pktbuf pktbuf = { };
 
     BUG_ON(!IN6_IS_ADDR_LINKLOCAL(dst));
@@ -104,15 +102,14 @@ static void ipv6_send_na_aro(struct ipv6_ctx *ipv6,
     na->nd_na_target = *target;
     na->nd_na_flags_reserved = ND_NA_FLAG_SOLICITED | ND_NA_FLAG_OVERRIDE;
 
-    aro.status = status;
-    aro.eui64 = eui64->be64;
-    ndp_opt_push(&pktbuf, NDP_OPT_ARO, &aro, sizeof(aro));
+    ndp_opt_push(&pktbuf, NDP_OPT_ARO, aro, sizeof(struct ndp_opt_earo));
 
     na = (struct nd_neighbor_advert *)pktbuf_head(&pktbuf);
     na->nd_na_cksum = ipv6_cksum(&src, dst, IPPROTO_ICMPV6,
                                  pktbuf_head(&pktbuf), pktbuf_len(&pktbuf));
 
-    TRACE(TR_ICMP, "tx-icmp %-9s dst=%s status=%u", "na(aro)", tr_ipv6(dst->s6_addr), status);
+    TRACE(TR_ICMP, "tx-icmp %-9s dst=%s status=%u", "na(aro)",
+          tr_ipv6(dst->s6_addr), aro->status);
     ipv6_push_hdr(&pktbuf, IPPROTO_ICMPV6, 255, &src, dst);
     ipv6_sendto_mac(ipv6, &pktbuf, NULL);
     pktbuf_free(&pktbuf);
@@ -416,9 +413,9 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
 {
     struct in6_addr src_linklocal = ipv6_prefix_linklocal;
     uint64_t lifetime_ms, rpl_unit_ms;
-    const struct ndp_opt_earo *aro;
     const struct in6_addr *addr;
     struct ipv6_neigh *parent;
+    struct ndp_opt_earo aro;
     struct ipv6_neigh *nce;
     struct eui64 eui64;
 
@@ -426,7 +423,7 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
         TRACE(TR_DROP, "drop %-9s: malformed packet", "ns(aro)");
         return -EINVAL;
     }
-    aro = buf;
+    memcpy(&aro, buf, sizeof(struct ndp_opt_earo));
 
     /*
      *   RFC 6775 4.1. Address Registration Option
@@ -436,19 +433,21 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
      * [...] the Registered Address is found in the Target Address field of the
      * NS and NA messages as opposed to the Source Address field.
      */
-    addr = ndp_is_earo(aro) ? ns_target : src;
+    addr = ndp_is_earo(&aro) ? ns_target : src;
     if (!IN6_IS_ADDR_UC_GLOBAL(addr)) {
         TRACE(TR_DROP, "drop %-9s: unsupported addr=%s",
               "ns(aro)", tr_ipv6(addr->s6_addr));
         return -ENOTSUP;
     }
 
-    eui64.be64 = aro->eui64;
+    eui64.be64 = aro.eui64;
 
     parent = rpl_neigh_get_parent(ipv6, RPL_PATH_CTL_PREFERRED);
     if (!parent || !rpl_has_acked_parent(ipv6)) {
         ipv6_addr_conv_iid_eui64(src_linklocal.s6_addr + 8, eui64.u8);
-        ipv6_send_na_aro(ipv6, &src_linklocal, ns_target, &eui64, NDP_ARO_STATUS_REMOVED);
+        aro.status = NDP_ARO_STATUS_REMOVED;
+        aro.lifetime_minutes = htons(0),
+        ipv6_send_na_aro(ipv6, &src_linklocal, ns_target, &aro);
         return -EPERM;
     }
 
@@ -460,8 +459,8 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
      */
     nce = ipv6_neigh_fetch(ipv6, addr, &eui64);
 
-    lifetime_ms = (uint64_t)ntohs(aro->lifetime_minutes) * 60 * 1000;
-    if (ndp_is_earo(aro)) {
+    lifetime_ms = (uint64_t)ntohs(aro.lifetime_minutes) * 60 * 1000;
+    if (ndp_is_earo(&aro)) {
         /*
          *   Wi-SUN FAN 1.1v11 6.2.3.1.4.2 LFN Neighbor Discovery
          * The Path Lifetime field MUST be set to the lesser of:
@@ -485,17 +484,19 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
         if (!rpl_neigh_get_parent(ipv6, RPL_PATH_CTL_PREFERRED)) {
             WARN("no more preferred parent, discard child");
             ipv6_addr_conv_iid_eui64(src_linklocal.s6_addr + 8, eui64.u8);
-            ipv6_send_na_aro(ipv6, &src_linklocal, ns_target, &eui64, NDP_ARO_STATUS_REMOVED);
+            aro.status = NDP_ARO_STATUS_REMOVED;
+            aro.lifetime_minutes = htons(0),
+            ipv6_send_na_aro(ipv6, &src_linklocal, ns_target, &aro);
             timer_stop(&ipv6->timer_group, &nce->aro_lifetime);
             return -EPERM;
         }
     }
 
-    if (ndp_is_earo(aro)) {
+    if (ndp_is_earo(&aro)) {
         // NOTE: Make sure that the LFN is included in the latest DAO
         if (nce->tid < 0 && !rfc8415_txalg_stopped(&ipv6->rpl.dao_txalg))
             rfc8415_txalg_stop(&ipv6->rpl.dao_txalg);
-        nce->tid = aro->tid;
+        nce->tid = aro.tid;
         rpl_start_dao(ipv6);
     } else {
         WARN_ON(nce->tid >= 0, "recv ns(aro) after ns(earo)");
