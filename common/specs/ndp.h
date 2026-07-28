@@ -68,4 +68,13 @@ enum {
     NDP_ADDR_TYPE_ANYCAST   = 2,
 };
 
+static inline bool ndp_is_earo(const struct ndp_opt_earo *aro)
+{
+    /*
+     *  RFC 8505 4.1. Extended Address Registration Option (EARO)
+     * A new T flag indicates [...] that the option is an EARO.
+     */
+    return aro->flags & NDP_MASK_ARO_T;
+}
+
 #endif
