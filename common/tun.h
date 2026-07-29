@@ -11,8 +11,8 @@
  *
  * [1]: https://www.silabs.com/about-us/legal/master-software-license-agreement
  */
-#ifndef WSRD_TUN_H
-#define WSRD_TUN_H
+#ifndef TUN_H
+#define TUN_H
 
 #include <net/if.h>
 #include <stdbool.h>
