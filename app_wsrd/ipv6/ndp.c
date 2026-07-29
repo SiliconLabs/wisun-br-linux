@@ -495,7 +495,7 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
 
     if (ndp_is_earo(&aro)) {
         // NOTE: Make sure that the LFN is included in the latest DAO
-        if (nce->tid < 0 && !rfc8415_txalg_stopped(&ipv6->rpl.dao_txalg))
+        if (!nce->na_earo_pending && !rfc8415_txalg_stopped(&ipv6->rpl.dao_txalg))
             rfc8415_txalg_stop(&ipv6->rpl.dao_txalg);
         nce->tid = aro.tid;
         nce->na_earo_pending = true;

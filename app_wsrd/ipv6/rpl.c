@@ -515,7 +515,7 @@ static void rpl_send_dao(struct ipv6_ctx *ipv6, uint8_t path_lifetime)
     // Wi-SUN FAN 1.1 6.2.3.1.4.2 LFN Neighbor Discovery
     rpl_unit_ms = ntohs(parents[0]->rpl->config.lifetime_unit_s) * 1000;
     SLIST_FOREACH(nce, &ipv6->neigh_cache, link) {
-        if (nce->tid < 0)
+        if (nce->tid < 0 || !nce->na_earo_pending)
             continue;
 
         memset(&target, 0, sizeof(target));
