@@ -75,11 +75,11 @@ struct ws_frame_ctx {
     enum hif_fhss_type fhss_type;
     struct rcp_rate_info rates[4];
     struct iobuf_write frame;
-    SLIST_ENTRY(ws_frame_ctx) link;
+    STAILQ_ENTRY(ws_frame_ctx) link;
 };
 
 // Define struct ws_frame_list
-SLIST_HEAD(ws_frame_ctx_list, ws_frame_ctx);
+STAILQ_HEAD(ws_frame_ctx_list, ws_frame_ctx);
 
 struct ws_req {
     bool ack_req;

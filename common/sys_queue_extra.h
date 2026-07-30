@@ -30,12 +30,14 @@
     _e;                                               \
 })
 
-#define SLIST_FIND(var, head, field, cond) ({         \
-    SLIST_FOREACH(var, head, field)                   \
+#define SYS_QUEUE_FIND(qtype, var, head, field, cond) ({ \
+    qtype##_FOREACH(var, head, field)                 \
         if (cond)                                     \
             break;                                    \
     var;                                              \
 })
+#define SLIST_FIND(var, head, field, cond)  SYS_QUEUE_FIND(SLIST, var, head, field, cond)
+#define STAILQ_FIND(var, head, field, cond) SYS_QUEUE_FIND(STAILQ, var, head, field, cond)
 
 // SLIST_REMOVE() segfaults if the element does not exist in the list.
 #define SLIST_REMOVE_SAFE(head, elm, field) do {      \
@@ -53,14 +55,16 @@
     }                                                 \
 } while (0)
 
-#define SLIST_SIZE(head, field) ({                    \
-    typeof(SLIST_FIRST(head)) _e;                     \
+#define SYS_QUEUE_SIZE(qtype, head, field) ({         \
+    typeof(qtype##_FIRST(head)) _e;                   \
     size_t _c = 0;                                    \
                                                       \
-    SLIST_FOREACH(_e, (head), field)                  \
+    qtype##_FOREACH(_e, (head), field)                \
         _c++;                                         \
     _c;                                               \
 })
+#define SLIST_SIZE(head, field) SYS_QUEUE_SIZE(SLIST, head, field)
+#define STAILQ_SIZE(head, field) SYS_QUEUE_SIZE(STAILQ, head, field)
 
 // This macro is provided by BSD but not glibc
 #ifndef SLIST_FOREACH_SAFE

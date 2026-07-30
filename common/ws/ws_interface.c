@@ -315,7 +315,7 @@ void ws_if_recv_ind(struct rcp *rcp, const struct rcp_rx_ind *hif_ind)
 
 size_t ws_if_active_tx_count(struct ws_ctx *ws)
 {
-    return SLIST_SIZE(&ws->frame_ctx_list, link);
+    return STAILQ_SIZE(&ws->frame_ctx_list, link);
 }
 
 static struct ws_frame_ctx *ws_if_frame_ctx_new(struct ws_ctx *ws, uint8_t type, uint8_t key_index)
@@ -323,13 +323,13 @@ static struct ws_frame_ctx *ws_if_frame_ctx_new(struct ws_ctx *ws, uint8_t type,
     struct ws_frame_ctx *cur, *new;
 
     if (type == SL_FT_DCS &&
-        SLIST_FIND(cur, &ws->frame_ctx_list, link, cur->type == type)) {
+        STAILQ_FIND(cur, &ws->frame_ctx_list, link, cur->type == type)) {
         WARN("%s tx overlap, consider increasing disc_period_s", tr_ws_frame(type));
         TRACE(TR_TX_ABORT, "tx-abort %-9s: tx already in progress", tr_ws_frame(type));
         return NULL;
     }
     if ((type == WS_FT_PAS || type == WS_FT_PA || type == WS_FT_PCS || type == WS_FT_PC) &&
-        SLIST_FIND(cur, &ws->frame_ctx_list, link, cur->type == type)) {
+        STAILQ_FIND(cur, &ws->frame_ctx_list, link, cur->type == type)) {
         WARN("%s tx overlap, consider increasing trickle Imin", tr_ws_frame(type));
         TRACE(TR_TX_ABORT, "tx-abort %-9s: tx already in progress", tr_ws_frame(type));
         return NULL;
@@ -344,10 +344,10 @@ static struct ws_frame_ctx *ws_if_frame_ctx_new(struct ws_ctx *ws, uint8_t type,
     new->type = type;
     new->key_index = key_index;
     // If next handle is already in use (unlikely), use the next available one.
-    while (SLIST_FIND(cur, &ws->frame_ctx_list, link,
-                      cur->handle == new->handle))
+    while (STAILQ_FIND(cur, &ws->frame_ctx_list, link,
+                       cur->handle == new->handle))
         new->handle = ws->handle_next++;
-    SLIST_INSERT_HEAD(&ws->frame_ctx_list, new, link);
+    STAILQ_INSERT_HEAD(&ws->frame_ctx_list, new, link);
     return new;
 }
 
@@ -355,9 +355,9 @@ static struct ws_frame_ctx *ws_if_frame_ctx_pop(struct ws_ctx *ws, uint8_t handl
 {
     struct ws_frame_ctx *cur;
 
-    cur = SLIST_FIND(cur, &ws->frame_ctx_list, link, cur->handle == handle);
+    cur = STAILQ_FIND(cur, &ws->frame_ctx_list, link, cur->handle == handle);
     if (cur)
-        SLIST_REMOVE(&ws->frame_ctx_list, cur, ws_frame_ctx, link);
+        STAILQ_REMOVE(&ws->frame_ctx_list, cur, ws_frame_ctx, link);
     return cur;
 }
 
@@ -821,7 +821,7 @@ void ws_if_update_lfn_timing(struct ws_ctx *ws, const struct ws_neigh *neigh)
     uint8_t *handle_list = NULL;
     uint8_t handle_count = 0;
 
-    SLIST_FOREACH(frame_ctx, &ws->frame_ctx_list, link) {
+    STAILQ_FOREACH(frame_ctx, &ws->frame_ctx_list, link) {
         if (frame_ctx->type == WS_FT_LPA)
             continue;
         if (!eui64_eq(&frame_ctx->dst, &neigh->eui64))
