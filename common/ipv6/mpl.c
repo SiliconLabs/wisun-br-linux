@@ -405,7 +405,7 @@ int mpl_msg_gen(struct mpl_ctx *mpl,
     hdr->ip6_flow = htonl(FIELD_PREP(IPV6_MASK_VERSION, 6));
     hdr->ip6_plen = htons(pktbuf_len(pktbuf) - sizeof(struct ip6_hdr));
     hdr->ip6_nxt  = IPPROTO_HOPOPTS;
-    hdr->ip6_hlim = 24; // Arbitrary
+    hdr->ip6_hlim = 100; // Arbitrary
     hdr->ip6_src  = *src;
     hdr->ip6_dst  = ipv6_addr_all_mpl_fwd_realm;
 
