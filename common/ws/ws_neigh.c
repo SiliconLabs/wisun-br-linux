@@ -20,6 +20,7 @@
 #include <math.h>
 #include <inttypes.h>
 #include <limits.h>
+#include "common/ws/ws_lto.h"
 #include "common/ws/ws_regdb.h"
 #include "common/ws/ws_types.h"
 #include "common/sys_queue_extra.h"
@@ -271,7 +272,11 @@ void ws_neigh_lus_update(const struct ws_fhss_config *fhss_config,
                          const struct ws_generic_channel_info *chan_info,
                          uint24_t listen_interval_ms)
 {
-    neigh->lto_info.needs_lto = neigh->fhss.lfn.uc_listen_interval_ms != listen_interval_ms;
+    neigh->lto_info.needs_lto = neigh->fhss.lfn.uc_listen_interval_ms != listen_interval_ms &&
+                                ws_lto_calc_interval(listen_interval_ms,
+                                                     fhss_config->lfn_bc_interval,
+                                                     neigh->lto_info.uc_interval_min_ms,
+                                                     neigh->lto_info.uc_interval_max_ms);
 
     neigh->fhss.lfn.uc_listen_interval_ms = listen_interval_ms;
     if (!chan_info)

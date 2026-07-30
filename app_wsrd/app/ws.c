@@ -17,6 +17,7 @@
 #include "common/specs/ieee802154.h"
 #include "common/specs/ieee802159.h"
 #include "common/ws/eapol_relay.h"
+#include "common/ws/ws_lto.h"
 #include "common/ws/ws_ie.h"
 #include "common/ws/ws_ie_validation.h"
 #include "common/ws/ws_interface.h"
@@ -903,7 +904,10 @@ static void ws_recv_lpas(struct wsrd *wsrd, struct ws_ind *ind)
      * NOTE: Assume that the LFN has reset its offset without necessarily
      * resetting its interval.
      */
-    ind->neigh->lto_info.needs_lto = true;
+    ind->neigh->lto_info.needs_lto = ws_lto_calc_interval(ie_lus.listen_interval,
+                                                          wsrd->ws.fhss.lfn_bc_interval,
+                                                          ie_nr.listen_interval_min,
+                                                          ie_nr.listen_interval_max);
     ind->neigh->lto_info.uc_interval_min_ms = ie_nr.listen_interval_min;
     ind->neigh->lto_info.uc_interval_max_ms = ie_nr.listen_interval_max;
     ws_if_update_lfn_timing(&wsrd->ws, ind->neigh);

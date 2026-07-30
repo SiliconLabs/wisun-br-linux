@@ -13,6 +13,7 @@
  */
 #include <time.h>
 #include "common/ws/ws_ie_validation.h"
+#include "common/ws/ws_lto.h"
 #include "common/ws/ws_ie.h"
 #include "common/log.h"
 #include "common/rand.h"
@@ -478,7 +479,10 @@ void ws_mngt_lpas_analyze(struct ws_info *ws_info,
      * NOTE: Assume that the LFN has reset its offset without necessarily
      * resetting its interval.
      */
-    ws_neigh->lto_info.needs_lto = true;
+    ws_neigh->lto_info.needs_lto = ws_lto_calc_interval(ie_lus.listen_interval,
+                                                        ws_info->fhss_config.lfn_bc_interval,
+                                                        ie_nr.listen_interval_min,
+                                                        ie_nr.listen_interval_max);
     ws_neigh->lto_info.uc_interval_min_ms = ie_nr.listen_interval_min;
     ws_neigh->lto_info.uc_interval_max_ms = ie_nr.listen_interval_max;
     ws_llc_update_timing_info(ws_neigh);
