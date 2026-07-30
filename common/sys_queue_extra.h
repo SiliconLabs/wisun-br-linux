@@ -39,6 +39,14 @@
 #define SLIST_FIND(var, head, field, cond)  SYS_QUEUE_FIND(SLIST, var, head, field, cond)
 #define STAILQ_FIND(var, head, field, cond) SYS_QUEUE_FIND(STAILQ, var, head, field, cond)
 
+// STAILQ_INSERT_TAIL() segfaults if the list is empty.
+#define STAILQ_INSERT_TAIL_SAFE(head, elm, field) do { \
+    if (STAILQ_EMPTY(head))                           \
+        STAILQ_INSERT_HEAD(head, elm, field);         \
+    else                                              \
+        STAILQ_INSERT_TAIL(head, elm, field);         \
+} while (0)
+
 // SLIST_REMOVE() segfaults if the element does not exist in the list.
 #define SLIST_REMOVE_SAFE(head, elm, field) do {      \
     typeof(SLIST_FIRST(head)) _prev, _it;             \

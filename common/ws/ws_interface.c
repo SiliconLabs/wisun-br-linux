@@ -347,7 +347,7 @@ static struct ws_frame_ctx *ws_if_frame_ctx_new(struct ws_ctx *ws, uint8_t type,
     while (STAILQ_FIND(cur, &ws->frame_ctx_list, link,
                        cur->handle == new->handle))
         new->handle = ws->handle_next++;
-    STAILQ_INSERT_HEAD(&ws->frame_ctx_list, new, link);
+    STAILQ_INSERT_TAIL_SAFE(&ws->frame_ctx_list, new, link);
     return new;
 }
 
