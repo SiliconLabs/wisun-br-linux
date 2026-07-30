@@ -173,6 +173,7 @@ static void ws_write_ies(struct ws_ctx *ws, struct iobuf_write *iobuf,
 static bool ws_fill_rates(struct ws_ctx *ws, struct ws_neigh *neigh,
                           struct rcp_rate_info rates[4])
 {
+    const struct phy_params *phy;
     BUG_ON(!neigh);
 
     memset(rates, 0, sizeof(struct rcp_rate_info) * 4);
@@ -181,10 +182,12 @@ static bool ws_fill_rates(struct ws_ctx *ws, struct ws_neigh *neigh,
     rates[0].tx_attempts = ws->phy.tx_attempts;
     rates[0].tx_power_dbm = ws->phy.tx_power_dbm;
 
-    if (ws->phy.enable_apc)
-        rates[0].tx_power_dbm = ws->phy.params->modulation == MODULATION_OFDM ?
+    if (ws->phy.enable_apc) {
+        phy = ws_regdb_phy_params(rates[0].phy_mode_id, 0);
+        rates[0].tx_power_dbm = phy && phy->modulation == MODULATION_OFDM ?
                                 neigh->apc.txpow_dbm_ofdm :
                                 neigh->apc.txpow_dbm_fsk;
+    }
 
     return rates[0].phy_mode_id != ws->phy.params->phy_mode_id ||
            rates[0].tx_power_dbm != ws->phy.tx_power_dbm;
