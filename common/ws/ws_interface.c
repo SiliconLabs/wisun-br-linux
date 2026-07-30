@@ -403,11 +403,10 @@ void ws_if_recv_cnf(struct rcp *rcp, const struct rcp_tx_cnf *hif_cnf)
     // DCS are async unicast packets to the chosen target
     if (cnf.frame_ctx.type != SL_FT_DCS && !eui64_is_bc(&cnf.frame_ctx.dst)) {
         cnf.neigh = ws_neigh_get(&ws->neigh_table, &cnf.frame_ctx.dst);
-        if (!cnf.neigh) {
-            WARN("%s: neighbor expired", __func__);
+        WARN_ON(!cnf.neigh, "%s: neighbor expired", __func__);
+        if (!cnf.neigh && hif_cnf->status == HIF_STATUS_SUCCESS)
             cnf.neigh = ws_neigh_add(&ws->neigh_table, &cnf.frame_ctx.dst,
                                      WS_NR_ROLE_ROUTER, ws->phy.tx_power_dbm);
-        }
     }
 
     if (cnf.neigh && hif_cnf->frame_len) {
