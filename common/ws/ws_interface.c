@@ -675,6 +675,8 @@ int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
     const bool is_lfn = (req->fhss_type == HIF_FHSS_TYPE_LFN_UC ||
                          req->fhss_type == HIF_FHSS_TYPE_LFN_BC ||
                          req->fhss_type == HIF_FHSS_TYPE_LFN_PA);
+    const bool is_data = (req->frame_type == WS_FT_DATA ||
+                          req->frame_type == WS_FT_EAPOL);
     struct ieee802154_hdr hdr = {
         .frame_type   = IEEE802154_FRAME_TYPE_DATA,
         .seqno        = req->pkt ? ws->seqno++ : -1,
@@ -693,7 +695,7 @@ int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
     struct iobuf_write iobuf = { };
     struct ws_neigh *neigh;
     bool has_rates = false;
-    int offset, tr_group;
+    int offset;
 
     if (req->sec_level && !hdr.key_index) {
         TRACE(TR_TX_ABORT, "tx-abort %-9s: security not ready", tr_ws_frame(req->frame_type));
@@ -730,7 +732,7 @@ int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
     if (!frame_ctx)
         return -ENOMEM;
     frame_ctx->dst =  hdr.dst;
-    if (hdr.ack_req)
+    if (neigh && is_data)
         has_rates = ws_fill_rates(ws, neigh, frame_ctx->rates);
 
     ieee802154_frame_write_hdr(&iobuf, &hdr);
@@ -749,11 +751,8 @@ int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
 
     ieee802154_reserve_mic(&iobuf, &hdr);
 
-    if (req->frame_type == WS_FT_DATA || req->frame_type == WS_FT_EAPOL)
-        tr_group = TR_15_4_DATA;
-    else
-        tr_group = TR_15_4_MNGT;
-    TRACE(tr_group, "tx-15.4 %-9s dst=%s panid=0x%04x",
+    TRACE(is_data ? TR_15_4_DATA : TR_15_4_MNGT,
+          "tx-15.4 %-9s dst=%s panid=0x%04x",
           tr_ws_frame(req->frame_type), tr_eui64(req->dst.u8), req->pan_id);
 
     rcp_req_data_tx(&ws->rcp,
