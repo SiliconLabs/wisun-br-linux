@@ -72,7 +72,9 @@ struct ws_frame_ctx {
     uint8_t type;
     struct eui64 dst;
     uint8_t key_index;
+    enum hif_fhss_type fhss_type;
     struct rcp_rate_info rates[4];
+    struct iobuf_write frame;
     SLIST_ENTRY(ws_frame_ctx) link;
 };
 

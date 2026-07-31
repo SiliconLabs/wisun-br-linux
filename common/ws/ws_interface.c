@@ -375,6 +375,75 @@ static void ws_if_update_duty_cycle(struct ws_ctx *ws, uint32_t tx_duration_ms)
     ws->tx_duration_ms = tx_duration_ms;
 }
 
+struct ws_if_send_fail_arg {
+    struct ws_ctx *ws;
+    uint8_t handle;
+};
+
+static void __ws_if_send_fail(void *_arg)
+{
+    struct ws_if_send_fail_arg *arg = _arg;
+    struct rcp_tx_cnf cnf = {
+        .status = HIF_STATUS_ABORTED,
+        .handle = arg->handle,
+        .tx_duration_ms = arg->ws->tx_duration_ms,
+    };
+
+    ws_if_recv_cnf(&arg->ws->rcp, &cnf);
+}
+
+static void ws_if_send_fail(struct ws_ctx *ws, uint8_t handle)
+{
+    struct ws_if_send_fail_arg arg = { ws, handle };
+
+    // NOTE: ws_if_send() must return before ws_if_recv_cnf() is called.
+    timer_call_later(__ws_if_send_fail, &arg, sizeof(arg));
+}
+
+static void ws_if_do_send(struct ws_ctx *ws, struct ws_frame_ctx *frame_ctx)
+{
+    const bool is_uc = (frame_ctx->fhss_type == HIF_FHSS_TYPE_FFN_UC ||
+                        frame_ctx->fhss_type == HIF_FHSS_TYPE_LFN_UC ||
+                        frame_ctx->fhss_type == HIF_FHSS_TYPE_LFN_PA);
+    const bool is_data = (frame_ctx->type == WS_FT_DATA ||
+                          frame_ctx->type == WS_FT_EAPOL);
+    struct ws_neigh *neigh = NULL;
+    bool has_rates = false;
+
+    if (is_uc) {
+        neigh = ws_neigh_get(&ws->neigh_table, &frame_ctx->dst);
+        if (!neigh) {
+            TRACE(TR_TX_ABORT, "tx-abort %-9s: unknown neighbor %s",
+                  tr_ws_frame(frame_ctx->type), tr_eui64(frame_ctx->dst.u8));
+            iobuf_free(&frame_ctx->frame);
+            ws_if_send_fail(ws, frame_ctx->handle);
+            return;
+        }
+        if (!ws_neigh_has_us(&neigh->fhss)) {
+            TRACE(TR_TX_ABORT, "tx-abort %-9s: unknown unicast schedule for %s",
+                  tr_ws_frame(frame_ctx->type), tr_eui64(frame_ctx->dst.u8));
+            iobuf_free(&frame_ctx->frame);
+            ws_if_send_fail(ws, frame_ctx->handle);
+            return;
+        }
+        if (is_data)
+            has_rates = ws_fill_rates(ws, neigh, frame_ctx->rates);
+    }
+
+    TRACE(is_data ? TR_15_4_DATA : TR_15_4_MNGT,
+          "tx-15.4 %-9s dst=%s",
+          tr_ws_frame(frame_ctx->type), tr_eui64(frame_ctx->dst.u8));
+
+    rcp_req_data_tx(&ws->rcp,
+                    frame_ctx->frame.data, frame_ctx->frame.len,
+                    frame_ctx->handle,
+                    frame_ctx->fhss_type,
+                    neigh ? &neigh->fhss : NULL,
+                    neigh ? neigh->frame_counter_min : NULL,
+                    has_rates ? frame_ctx->rates : NULL, 0);
+    iobuf_free(&frame_ctx->frame);
+}
+
 void ws_if_recv_cnf(struct rcp *rcp, const struct rcp_tx_cnf *hif_cnf)
 {
     struct ws_ctx *ws = container_of(rcp, struct ws_ctx, rcp);
@@ -675,8 +744,6 @@ int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
     const bool is_lfn = (req->fhss_type == HIF_FHSS_TYPE_LFN_UC ||
                          req->fhss_type == HIF_FHSS_TYPE_LFN_BC ||
                          req->fhss_type == HIF_FHSS_TYPE_LFN_PA);
-    const bool is_data = (req->frame_type == WS_FT_DATA ||
-                          req->frame_type == WS_FT_EAPOL);
     struct ieee802154_hdr hdr = {
         .frame_type   = IEEE802154_FRAME_TYPE_DATA,
         .seqno        = req->pkt ? ws->seqno++ : -1,
@@ -692,9 +759,7 @@ int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
         .multiplex_id  = req->multiplex_id,
     };
     struct ws_frame_ctx *frame_ctx;
-    struct iobuf_write iobuf = { };
     struct ws_neigh *neigh;
-    bool has_rates = false;
     int offset;
 
     if (req->sec_level && !hdr.key_index) {
@@ -712,11 +777,6 @@ int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
                   tr_ws_frame(req->frame_type), tr_eui64(req->dst.u8));
             return -ENODEV;
         }
-        if (!ws_neigh_has_us(&neigh->fhss)) {
-            TRACE(TR_TX_ABORT, "tx-abort %-9s: unknown unicast schedule for %s",
-                  tr_ws_frame(req->frame_type), tr_eui64(req->dst.u8));
-            return -ENOLINK;
-        }
         break;
     case HIF_FHSS_TYPE_FFN_BC:
     case HIF_FHSS_TYPE_LFN_BC:
@@ -732,37 +792,26 @@ int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
     if (!frame_ctx)
         return -ENOMEM;
     frame_ctx->dst =  hdr.dst;
-    if (neigh && is_data)
-        has_rates = ws_fill_rates(ws, neigh, frame_ctx->rates);
+    frame_ctx->fhss_type = req->fhss_type;
 
-    ieee802154_frame_write_hdr(&iobuf, &hdr);
+    ieee802154_frame_write_hdr(&frame_ctx->frame, &hdr);
 
-    ws_write_ies(ws, &iobuf, &req->wh_ies, &req->wp_ies, neigh,
+    ws_write_ies(ws, &frame_ctx->frame, &req->wh_ies, &req->wp_ies, neigh,
                  req->frame_type, req->multiplex_id);
 
     if (req->multiplex_id) {
-        offset = ieee802154_ie_push_payload(&iobuf, IEEE802154_IE_ID_MPX);
-        mpx_ie_write(&iobuf, &ie_mpx);
+        offset = ieee802154_ie_push_payload(&frame_ctx->frame, IEEE802154_IE_ID_MPX);
+        mpx_ie_write(&frame_ctx->frame, &ie_mpx);
         if (req->kmp_id)
-            iobuf_push_u8(&iobuf, req->kmp_id);
-        iobuf_push_data(&iobuf, req->pkt, req->pkt_len);
-        ieee802154_ie_fill_len_payload(&iobuf, offset);
+            iobuf_push_u8(&frame_ctx->frame, req->kmp_id);
+        iobuf_push_data(&frame_ctx->frame, req->pkt, req->pkt_len);
+        ieee802154_ie_fill_len_payload(&frame_ctx->frame, offset);
     }
 
-    ieee802154_reserve_mic(&iobuf, &hdr);
+    ieee802154_reserve_mic(&frame_ctx->frame, &hdr);
 
-    TRACE(is_data ? TR_15_4_DATA : TR_15_4_MNGT,
-          "tx-15.4 %-9s dst=%s panid=0x%04x",
-          tr_ws_frame(req->frame_type), tr_eui64(req->dst.u8), req->pan_id);
+    ws_if_do_send(ws, frame_ctx);
 
-    rcp_req_data_tx(&ws->rcp,
-                    iobuf.data, iobuf.len,
-                    frame_ctx->handle,
-                    req->fhss_type,
-                    neigh ? &neigh->fhss : NULL,
-                    neigh ? neigh->frame_counter_min : NULL,
-                    has_rates ? frame_ctx->rates : NULL, 0);
-    iobuf_free(&iobuf);
     return frame_ctx->handle;
 }
 
