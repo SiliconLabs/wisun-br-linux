@@ -277,9 +277,6 @@ void ws_bootstrap_6lbr_init(struct net_if *cur)
     ws_mngt_pan_version_increase(&cur->ws_info);
     ipv6_neigh_storage_load(&cur->ipv6_neighbour_cache);
     ws_mngt_update_jm_ie(&cur->ws_info, auth_supp_count(&ctxt->auth));
-    // Sending async frames to trigger trickle timers of devices in our range.
-    // Doing so allows to get back to an operational network faster.
-    ws_mngt_pa_send(&cur->ws_info.mngt.trickle_pa, NULL);
 
     /*
      * On reboot, attempt to re-synchronize the broadcast schedule with an
@@ -295,4 +292,11 @@ void ws_bootstrap_6lbr_init(struct net_if *cur)
         timer_start_rel(NULL, &cur->ws_info.bc_resync_timer,
                         cur->ws_info.mngt.disc_cfg.Imin_ms);
     }
+
+    /*
+     * NOTE: We send a PA upon (re)boot to get back to an operational network
+     * faster. PC is sent from ws_on_bc_resync() to allow re-synchronizing on
+     * the broadcast schedule upon reboot.
+     */
+    ws_mngt_pa_send(&cur->ws_info.mngt.trickle_pa, NULL);
 }
