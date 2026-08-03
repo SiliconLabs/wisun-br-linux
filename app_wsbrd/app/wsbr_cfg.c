@@ -87,9 +87,9 @@ const struct wsbr_cfg size_params[6] = {
         .mpl_seed_set_entry_lifetime = 80 * MPL_SAFE_HOP_COUNT * (2 + 1),
     },
     [WS_NETWORK_SIZE_AUTO] = {
-        // Discovery (same as SMALL base)
+        // Discovery (same as SMALL imin and LARGE imax)
         .trickle_discovery.Imin_ms = 15 * 1000,
-        .trickle_discovery.Imax_ms = 60 * 1000,
+        .trickle_discovery.Imax_ms = 1920 * 1000,
         .trickle_discovery.k = 1,
 
         // MPL (same as SMALL)

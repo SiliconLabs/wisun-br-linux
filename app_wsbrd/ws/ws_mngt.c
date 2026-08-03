@@ -63,8 +63,6 @@ void ws_mngt_adjust_trickle_params(struct ws_info *ws_info, uint16_t pan_size)
      * DISC_IMIN: [1-255]s - 15s for small networks, 60s for large networks
      */
     cfg->Imin_ms = MIN(network_cfg->trickle_discovery.Imin_ms * factor, 60 * 1000);
-    // NOTE: 5 doublings of imin: 60 * 32 = 1920s
-    cfg->Imax_ms = MIN(network_cfg->trickle_discovery.Imax_ms * factor, 1920 * 1000);
 }
 
 void ws_mngt_update_jm_ie(struct ws_info *ws_info, uint16_t pan_size)
