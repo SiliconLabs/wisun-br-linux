@@ -39,13 +39,24 @@ void ws_mngt_adjust_trickle_params(struct ws_info *ws_info, uint16_t pan_size)
 {
     const struct wsbr_cfg *network_cfg = &size_params[WS_NETWORK_SIZE_AUTO];
     struct trickle_cfg *cfg = &ws_info->mngt.disc_cfg;
-    uint16_t factor;
+    uint16_t factor = 1;
 
     if (!ws_info->auto_adjust)
         return;
 
-    // NOTE: cap PAN size to simplify overflow management
-    factor = POW2(MIN(pan_size, 1000) / SL_PAN_SIZE_STEP);
+    /*
+     * NOTE: Factor is based on the amount of nodes and scaling starts at 400,
+     * >= 0    PAN size = factor 1
+     * >= 400  PAN size = factor 2
+     * >= 600  PAN size = factor 4
+     * >= 800  PAN size = factor 8
+     * >= 1000 PAN size = factor 16
+     * >= 1200 PAN size = factor 32
+     *
+     * We cap at 1200 nodes to simplify overflow management.
+     */
+    if (pan_size >= 2 * SL_PAN_SIZE_STEP)
+        factor = POW2((MIN(pan_size, 1200) / SL_PAN_SIZE_STEP) - 1);
 
     /*
      *   Wi-SUN FAN 1.1v10 6.3.1.1 Configuration Parameters
