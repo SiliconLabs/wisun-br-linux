@@ -486,8 +486,11 @@ static void wsbr_network_init(struct wsbr_ctxt *ctxt)
 
     ctxt->net_if.rpl_root.compat = ctxt->config.rpl_compat;
     ctxt->net_if.rpl_root.rpi_ignorable = ctxt->config.rpl_rpi_ignorable;
-    if (ctxt->config.ws_size == WS_NETWORK_SIZE_SMALL ||
-        ctxt->config.ws_size == WS_NETWORK_SIZE_CERTIFICATION) {
+    if (ctxt->config.ws_size == WS_NETWORK_SIZE_AUTO) {
+        ctxt->net_if.rpl_root.dio_i_min       = 15; // min interval 32s
+        ctxt->net_if.rpl_root.dio_i_doublings = 5;  // max interval 1024s
+    } else if (ctxt->config.ws_size == WS_NETWORK_SIZE_SMALL ||
+               ctxt->config.ws_size == WS_NETWORK_SIZE_CERTIFICATION) {
         ctxt->net_if.rpl_root.dio_i_min       = 15; // min interval 32s
         ctxt->net_if.rpl_root.dio_i_doublings = 2;  // max interval 131s with default large Imin
     }
