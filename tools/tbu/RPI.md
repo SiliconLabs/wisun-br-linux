@@ -26,7 +26,7 @@ command:
 
     sudo apt-get install              \
         cmake ninja-build pkg-config  \
-        libnl-3-dev libnl-route-3-dev \
+        libmnl-dev \
         libcap-dev libsystemd-dev     \
         lrzsz vim
     rm -r                  \

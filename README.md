@@ -41,16 +41,16 @@ If it is not yet done, start by cloning this repository:
 
 ## Compiling
 
-The build requires `mbedTLS` (> 3.0), `libnl-3`, `libnl-route-3`, and `cmake`.
-`libcap` and `libsystemd` are also recommended (note that `libsystemd` can be
-replaced by `elogind` if you do not want to pull `systemd`). Optionally, you can
+The build requires `mbedTLS` (> 3.0), `libmnl`, and `cmake`. `libcap` and
+`libsystemd` are also recommended (note that `libsystemd` can be replaced by
+`elogind` if you do not want to pull `systemd`). Optionally, you can
 also install Rust/Cargo.
 
 We also encourage the use of Ninja as the `cmake` back-end.
 
 On Debian and its derivatives, install the necessary dependencies with:
 
-    sudo apt-get install libnl-3-dev libnl-route-3-dev libcap-dev \
+    sudo apt-get install libmnl-dev libcap-dev \
         libsystemd-dev libmbedtls-dev cmake ninja-build pkg-config lrzsz
 
 > [!NOTE]
