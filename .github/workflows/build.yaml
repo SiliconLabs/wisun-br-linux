@@ -18,7 +18,7 @@ jobs:
           [ ${{ github.repository_owner }} = SiliconLabsInternal ] && \
           sudo apt-get install -y build-essential cargo
           sudo apt-get install -y ninja-build \
-                                  libnl-3-dev libnl-route-3-dev \
+                                  libmnl-dev \
                                   libcap-dev libsystemd-dev \
                                   libmosquitto-dev \
                                   libdbus-1-dev
@@ -74,7 +74,7 @@ jobs:
                     --revision=${{ github.sha }} \
                     https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} \
                     "$GITHUB_WORKSPACE"
-      - name: Compile on 32bit Alpine
+      - name: Compile on 32bit Alpine with libnl
         run: |
           cmake -S . \
                 -B build \
