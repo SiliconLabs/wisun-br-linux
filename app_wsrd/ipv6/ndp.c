@@ -132,11 +132,9 @@ static int ipv6_send_ns_aro(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh, uin
     // address of the NS message.
     src = ipv6->dhcp.iaaddr.ipv6;
     /*
-     *   Wi-SUN Tests 1.1v73 Table 6-167 [POWERCYCLE-ROUTER-1] Pass/Fail Criteria
-     * Step 9: The NS(ARO) must contain:
-     *   - IPv6 Destination Address: TBU Router’s link local addresses
-     *
-     * FIXME: This requirement does not come from any protocol specification.
+     *   Wi-SUN FAN 1.1v12 6.2.3.1.4.1 FFN Neighbor Discovery
+     * FFNs MUST transmit Neighbor Solicitations to the link-local IPv6 address
+     * of the solicited neighbor
      */
     ipv6_addr_conv_iid_eui64(dst.s6_addr + 8, neigh->eui64.u8);
 
