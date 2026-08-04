@@ -336,7 +336,7 @@ size_t ws_if_active_tx_count(struct ws_ctx *ws)
     int c = 0;
 
     STAILQ_FOREACH(cur, &ws->frame_ctx_list, link)
-        if (!cur->frame.len)
+        if (ws_if_is_active_tx(cur))
             c++;
     return c;
 }
@@ -569,7 +569,7 @@ void ws_if_recv_cnf(struct rcp *rcp, const struct rcp_tx_cnf *hif_cnf)
      * signaling upper layer which may itself queue more frames.
      */
     frame_ctx = STAILQ_FIND(frame_ctx, &ws->frame_ctx_list, link,
-                            frame_ctx->frame.len);
+                            !ws_if_is_active_tx(frame_ctx));
     if (frame_ctx) {
         ws_print_req(frame_ctx, "dequeue");
         ws_if_do_send(ws, frame_ctx);
@@ -876,7 +876,7 @@ void ws_if_update_lfn_timing(struct ws_ctx *ws, const struct ws_neigh *neigh)
     uint8_t handle_count = 0;
 
     STAILQ_FOREACH(frame_ctx, &ws->frame_ctx_list, link) {
-        if (frame_ctx->frame.len)
+        if (!ws_if_is_active_tx(frame_ctx))
             continue;
         if (frame_ctx->type == WS_FT_LPA)
             continue;

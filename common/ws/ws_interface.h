@@ -154,6 +154,12 @@ struct ws_ctx {
     void (*on_recv_cnf)(struct ws_ctx *ws, struct ws_cnf *cnf);
 };
 
+static inline bool ws_if_is_active_tx(const struct ws_frame_ctx *frame_ctx)
+{
+    // NOTE: The frame buffer is freed once the frame is sent to the RCP.
+    return !frame_ctx->frame.len;
+}
+
 size_t ws_if_active_tx_count(struct ws_ctx *ws);
 
 void ws_if_recv_ind(struct rcp *rcp, const struct rcp_rx_ind *hif_ind);
