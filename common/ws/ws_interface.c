@@ -315,7 +315,13 @@ void ws_if_recv_ind(struct rcp *rcp, const struct rcp_rx_ind *hif_ind)
 
 size_t ws_if_active_tx_count(struct ws_ctx *ws)
 {
-    return STAILQ_SIZE(&ws->frame_ctx_list, link);
+    struct ws_frame_ctx *cur;
+    int c = 0;
+
+    STAILQ_FOREACH(cur, &ws->frame_ctx_list, link)
+        if (!cur->frame.len)
+            c++;
+    return c;
 }
 
 static struct ws_frame_ctx *ws_if_frame_ctx_new(struct ws_ctx *ws, uint8_t type, uint8_t key_index)
@@ -334,7 +340,7 @@ static struct ws_frame_ctx *ws_if_frame_ctx_new(struct ws_ctx *ws, uint8_t type,
         TRACE(TR_TX_ABORT, "tx-abort %-9s: tx already in progress", tr_ws_frame(type));
         return NULL;
     }
-    if (ws_if_active_tx_count(ws) >= WS_IF_FRAME_MAX) {
+    if (STAILQ_SIZE(&ws->frame_ctx_list, link) > UINT8_MAX) {
         TRACE(TR_TX_ABORT, "tx-abort %-9s: no handle available", tr_ws_frame(type));
         return NULL;
     }
@@ -544,6 +550,16 @@ void ws_if_recv_cnf(struct rcp *rcp, const struct rcp_tx_cnf *hif_cnf)
     if (cnf.neigh)
         ws_etx_update(&ws->neigh_table.ws_etx_ctx, &cnf.neigh->ws_etx,
                       cnf.hif->tx_retries + 1, cnf.hif->status == HIF_STATUS_SUCCESS);
+
+    /*
+     * NOTE: Dequeue next TX request after updating neighbor data, but before
+     * signaling upper layer which may itself queue more frames.
+     */
+    frame_ctx = STAILQ_FIND(frame_ctx, &ws->frame_ctx_list, link,
+                            frame_ctx->frame.len);
+    if (frame_ctx)
+        ws_if_do_send(ws, frame_ctx);
+
     if (ws->on_recv_cnf)
         ws->on_recv_cnf(ws, &cnf);
 }
@@ -828,7 +844,8 @@ int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
 
     ieee802154_reserve_mic(&frame_ctx->frame, &hdr);
 
-    ws_if_do_send(ws, frame_ctx);
+    if (ws_if_active_tx_count(ws) < WS_IF_FRAME_MAX)
+        ws_if_do_send(ws, frame_ctx);
 
     return frame_ctx->handle;
 }
@@ -840,6 +857,8 @@ void ws_if_update_lfn_timing(struct ws_ctx *ws, const struct ws_neigh *neigh)
     uint8_t handle_count = 0;
 
     STAILQ_FOREACH(frame_ctx, &ws->frame_ctx_list, link) {
+        if (frame_ctx->frame.len)
+            continue;
         if (frame_ctx->type == WS_FT_LPA)
             continue;
         if (!eui64_eq(&frame_ctx->dst, &neigh->eui64))

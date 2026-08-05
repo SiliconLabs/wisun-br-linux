@@ -66,7 +66,14 @@ struct wp_ie_list {
     bool jm;
 };
 
-// Frame sent to the RCP and waiting for a confirmation.
+/*
+ * Wi-SUN Frame waiting to be sent to the RCP, or waiting for a TX confirmation.
+ * - If the RCP is busy: the frame is queued on the host, .frame stores the
+ *   actual frame. A .handle is still allocated early to help higher layers
+ *   identify TX requests before they are submitted to the RCP.
+ * - If the TX request has been submitted to the RCP: .frame is empty, a
+ *   TX confirmation will be received with a matching .handle.
+ */
 struct ws_frame_ctx {
     uint8_t handle;
     uint8_t type;
