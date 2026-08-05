@@ -193,7 +193,7 @@ static bool ws_fill_rates(struct ws_ctx *ws, struct ws_neigh *neigh,
            rates[0].tx_power_dbm != ws->phy.tx_power_dbm;
 }
 
-static struct rcp_rate_info *ws_get_rate(struct rcp_rate_info rates[4], int tx_count)
+static const struct rcp_rate_info *ws_get_rate(const struct rcp_rate_info rates[4], int tx_count)
 {
     for (int i = 0; i < 4; i++) {
         if (tx_count <= rates[i].tx_attempts)
@@ -444,18 +444,69 @@ static void ws_if_do_send(struct ws_ctx *ws, struct ws_frame_ctx *frame_ctx)
     iobuf_free(&frame_ctx->frame);
 }
 
-void ws_if_recv_cnf(struct rcp *rcp, const struct rcp_tx_cnf *hif_cnf)
+static int ws_if_recv_ack(struct ws_ctx *ws, const struct ws_cnf *cnf)
 {
-    struct ws_ctx *ws = container_of(rcp, struct ws_ctx, rcp);
-    struct ws_cnf cnf = { .hif = hif_cnf };
     const struct rcp_rate_info *rate;
-    struct ws_frame_ctx *frame_ctx;
     struct iobuf_read ie_payload;
     struct ieee802154_hdr hdr;
     struct iobuf_read ie_hdr;
     struct ws_utt_ie ie_utt;
     struct ws_bt_ie ie_bt;
     int ret, rsl;
+
+    ret = ieee802154_frame_parse(cnf->hif->frame, cnf->hif->frame_len,
+                                 &hdr, &ie_hdr, &ie_payload);
+    if (ret < 0) {
+        WARN("%s: malformed frame", __func__);
+        return -EINVAL;
+    }
+    if (hdr.key_index) {
+        if (hdr.sec_level != IEEE802154_SEC_LEVEL_ENC_MIC64) {
+            TRACE(TR_DROP, "drop %-9s: unsupported security level", "15.4-ack");
+            return -EPERM;
+        }
+        FATAL_ON(hdr.key_index < 1 || hdr.key_index > HIF_KEY_COUNT, 3);
+        if (cnf->neigh->frame_counter_min[hdr.key_index - 1] > hdr.frame_counter ||
+            cnf->neigh->frame_counter_min[hdr.key_index - 1] == UINT32_MAX) {
+            TRACE(TR_TX_ABORT, "tx-abort %-9s: frame cnt=%u < cnt-min=%u for key-idx=%u src=%s",
+                  "15.4", hdr.frame_counter,
+                  cnf->neigh->frame_counter_min[hdr.key_index - 1],
+                  hdr.key_index,
+                  tr_eui64(cnf->neigh->eui64.u8));
+            return -EPERM;
+        } else {
+            cnf->neigh->frame_counter_min[hdr.key_index - 1] = add32sat(hdr.frame_counter, 1);
+        }
+    }
+    ws_neigh_refresh(&ws->neigh_table, cnf->neigh, cnf->neigh->lifetime_s);
+    cnf->neigh->rsl_in_dbm_unsecured = ws_ewma_next(cnf->neigh->rsl_in_dbm_unsecured,
+                                                    cnf->hif->rx_power_dbm, WS_EWMA_SF);
+    if (hdr.key_index)
+        cnf->neigh->rsl_in_dbm = ws_ewma_next(cnf->neigh->rsl_in_dbm, cnf->hif->rx_power_dbm, WS_EWMA_SF);
+    if (ws_wh_rsl_read(ie_hdr.data, ie_hdr.data_size, &rsl)) {
+        cnf->neigh->rsl_out_dbm = ws_ewma_next(cnf->neigh->rsl_out_dbm, rsl, WS_EWMA_SF);
+        if (ws->phy.enable_apc) {
+            rate = ws_get_rate(cnf->frame_ctx.rates, cnf->hif->tx_retries + 1);
+            etsi_apc_update(&cnf->neigh->apc, rate->phy_mode_id,
+                            rate->tx_power_dbm, rsl, ws->phy.tx_power_dbm);
+        }
+    }
+    if (ws_wh_utt_read(ie_hdr.data, ie_hdr.data_size, &ie_utt))
+        ws_neigh_ut_update(&cnf->neigh->fhss, ie_utt.ufsi,
+                           cnf->hif->timestamp_us, &cnf->neigh->eui64);
+    if (ws_wh_bt_read(ie_hdr.data, ie_hdr.data_size, &ie_bt))
+        ws_neigh_bt_update(&cnf->neigh->fhss, ie_bt.broadcast_slot_number,
+                           ie_bt.broadcast_interval_offset, cnf->hif->timestamp_us);
+    return 0;
+}
+
+void ws_if_recv_cnf(struct rcp *rcp, const struct rcp_tx_cnf *hif_cnf)
+{
+    struct ws_ctx *ws = container_of(rcp, struct ws_ctx, rcp);
+    struct ws_cnf cnf = { .hif = hif_cnf };
+    struct rcp_tx_cnf hif_cnf_noack;
+    struct ws_frame_ctx *frame_ctx;
+    int ret;
 
     if (hif_cnf->status != HIF_STATUS_SUCCESS)
         TRACE(TR_TX_ABORT, "tx-abort 15.4: status %s", hif_status_str(hif_cnf->status));
@@ -481,53 +532,18 @@ void ws_if_recv_cnf(struct rcp *rcp, const struct rcp_tx_cnf *hif_cnf)
     }
 
     if (cnf.neigh && hif_cnf->frame_len) {
-        ret = ieee802154_frame_parse(hif_cnf->frame, hif_cnf->frame_len,
-                                     &hdr, &ie_hdr, &ie_payload);
+        ret = ws_if_recv_ack(ws, &cnf);
         if (ret < 0) {
-            WARN("%s: malformed frame", __func__);
-            return;
+            // NOTE: Overwrite HIF status to inform higher layers about failure.
+            hif_cnf_noack = *hif_cnf;
+            hif_cnf_noack.status = HIF_STATUS_NOACK;
+            cnf.hif = &hif_cnf_noack;
         }
-        if (hdr.key_index) {
-            if (hdr.sec_level != IEEE802154_SEC_LEVEL_ENC_MIC64) {
-                TRACE(TR_DROP, "drop %-9s: unsupported security level", "15.4-ack");
-                return;
-            }
-            FATAL_ON(hdr.key_index < 1 || hdr.key_index > HIF_KEY_COUNT, 3);
-            if (cnf.neigh->frame_counter_min[hdr.key_index - 1] > hdr.frame_counter ||
-                cnf.neigh->frame_counter_min[hdr.key_index - 1] == UINT32_MAX) {
-                TRACE(TR_TX_ABORT, "tx-abort %-9s: frame cnt=%u < cnt-min=%u for key-idx=%u src=%s",
-                      "15.4", hdr.frame_counter,
-                      cnf.neigh->frame_counter_min[hdr.key_index - 1],
-                      hdr.key_index,
-                      tr_eui64(cnf.neigh->eui64.u8));
-                return;
-            } else {
-                cnf.neigh->frame_counter_min[hdr.key_index - 1] = add32sat(hdr.frame_counter, 1);
-            }
-        }
-        ws_neigh_refresh(&ws->neigh_table, cnf.neigh, cnf.neigh->lifetime_s);
-        cnf.neigh->rsl_in_dbm_unsecured = ws_ewma_next(cnf.neigh->rsl_in_dbm_unsecured,
-                                                        hif_cnf->rx_power_dbm, WS_EWMA_SF);
-        if (hdr.key_index)
-            cnf.neigh->rsl_in_dbm = ws_ewma_next(cnf.neigh->rsl_in_dbm, hif_cnf->rx_power_dbm, WS_EWMA_SF);
-        if (ws_wh_rsl_read(ie_hdr.data, ie_hdr.data_size, &rsl)) {
-            cnf.neigh->rsl_out_dbm = ws_ewma_next(cnf.neigh->rsl_out_dbm, rsl, WS_EWMA_SF);
-            if (ws->phy.enable_apc) {
-                rate = ws_get_rate(cnf.frame_ctx.rates, hif_cnf->tx_retries + 1);
-                etsi_apc_update(&cnf.neigh->apc, rate->phy_mode_id,
-                                rate->tx_power_dbm, rsl, ws->phy.tx_power_dbm);
-            }
-        }
-        if (ws_wh_utt_read(ie_hdr.data, ie_hdr.data_size, &ie_utt))
-            ws_neigh_ut_update(&cnf.neigh->fhss, ie_utt.ufsi,
-                               hif_cnf->timestamp_us, &cnf.neigh->eui64);
-        if (ws_wh_bt_read(ie_hdr.data, ie_hdr.data_size, &ie_bt))
-            ws_neigh_bt_update(&cnf.neigh->fhss, ie_bt.broadcast_slot_number,
-                               ie_bt.broadcast_interval_offset, hif_cnf->timestamp_us);
     }
+
     if (cnf.neigh)
         ws_etx_update(&ws->neigh_table.ws_etx_ctx, &cnf.neigh->ws_etx,
-                      hif_cnf->tx_retries + 1, hif_cnf->status == HIF_STATUS_SUCCESS);
+                      cnf.hif->tx_retries + 1, cnf.hif->status == HIF_STATUS_SUCCESS);
     if (ws->on_recv_cnf)
         ws->on_recv_cnf(ws, &cnf);
 }
