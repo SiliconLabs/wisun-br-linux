@@ -82,6 +82,23 @@ static void ws_print_ind(const struct ws_ind *ind, uint8_t type, uint16_t pan_ve
     }
 }
 
+static void ws_print_req(const struct ws_frame_ctx *frame_ctx,
+                         const char *queue_op)
+{
+    const bool is_data = (frame_ctx->type == WS_FT_DATA ||
+                          frame_ctx->type == WS_FT_EAPOL);
+
+    if (queue_op)
+        TRACE(is_data ? TR_15_4_DATA : TR_15_4_MNGT,
+              "tx-15.4 %-9s dst=%s (%s=0x%02x)",
+              tr_ws_frame(frame_ctx->type), tr_eui64(frame_ctx->dst.u8),
+              queue_op, frame_ctx->handle);
+    else
+        TRACE(is_data ? TR_15_4_DATA : TR_15_4_MNGT,
+              "tx-15.4 %-9s dst=%s",
+              tr_ws_frame(frame_ctx->type), tr_eui64(frame_ctx->dst.u8));
+}
+
 static void ws_write_ies(struct ws_ctx *ws, struct iobuf_write *iobuf,
                          const struct wh_ie_list *wh_ies,
                          const struct wp_ie_list *wp_ies,
@@ -436,10 +453,6 @@ static void ws_if_do_send(struct ws_ctx *ws, struct ws_frame_ctx *frame_ctx)
             has_rates = ws_fill_rates(ws, neigh, frame_ctx->rates);
     }
 
-    TRACE(is_data ? TR_15_4_DATA : TR_15_4_MNGT,
-          "tx-15.4 %-9s dst=%s",
-          tr_ws_frame(frame_ctx->type), tr_eui64(frame_ctx->dst.u8));
-
     rcp_req_data_tx(&ws->rcp,
                     frame_ctx->frame.data, frame_ctx->frame.len,
                     frame_ctx->handle,
@@ -557,8 +570,10 @@ void ws_if_recv_cnf(struct rcp *rcp, const struct rcp_tx_cnf *hif_cnf)
      */
     frame_ctx = STAILQ_FIND(frame_ctx, &ws->frame_ctx_list, link,
                             frame_ctx->frame.len);
-    if (frame_ctx)
+    if (frame_ctx) {
+        ws_print_req(frame_ctx, "dequeue");
         ws_if_do_send(ws, frame_ctx);
+    }
 
     if (ws->on_recv_cnf)
         ws->on_recv_cnf(ws, &cnf);
@@ -844,8 +859,12 @@ int ws_if_send(struct ws_ctx *ws, struct ws_req *req)
 
     ieee802154_reserve_mic(&frame_ctx->frame, &hdr);
 
-    if (ws_if_active_tx_count(ws) < WS_IF_FRAME_MAX)
+    if (ws_if_active_tx_count(ws) < WS_IF_FRAME_MAX) {
+        ws_print_req(frame_ctx, NULL);
         ws_if_do_send(ws, frame_ctx);
+    } else {
+        ws_print_req(frame_ctx, "enqueue");
+    }
 
     return frame_ctx->handle;
 }
