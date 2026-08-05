@@ -432,8 +432,8 @@ void ws_on_recv_cnf(struct ws_ctx *ws, struct ws_cnf *cnf)
 
     if ((cnf->hif->status == HIF_STATUS_COUNTER_EXHAUSTED &&
          !version_older_than(ws->rcp.version_api, 2, 19, 1)) ||
-        (cnf->hdr.key_index &&
-         cnf->neigh->frame_counter_min[cnf->hdr.key_index - 1] == UINT32_MAX)) {
+        (cnf->neigh && cnf->frame_ctx.key_index &&
+         cnf->neigh->frame_counter_min[cnf->frame_ctx.key_index - 1] == UINT32_MAX)) {
         WARN("security frame counter exhaustion");
         ws_neigh_del(&ws->neigh_table, &cnf->neigh->eui64);
         return;

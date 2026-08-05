@@ -108,8 +108,6 @@ struct ws_ind {
 struct ws_cnf {
     struct ws_frame_ctx frame_ctx;
     const struct rcp_tx_cnf *hif;
-    struct ieee802154_hdr hdr;
-    struct iobuf_read ie_hdr;
     struct ws_neigh *neigh;
 };
 

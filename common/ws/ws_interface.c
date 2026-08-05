@@ -451,6 +451,8 @@ void ws_if_recv_cnf(struct rcp *rcp, const struct rcp_tx_cnf *hif_cnf)
     const struct rcp_rate_info *rate;
     struct ws_frame_ctx *frame_ctx;
     struct iobuf_read ie_payload;
+    struct ieee802154_hdr hdr;
+    struct iobuf_read ie_hdr;
     struct ws_utt_ie ie_utt;
     struct ws_bt_ie ie_bt;
     int ret, rsl;
@@ -480,35 +482,35 @@ void ws_if_recv_cnf(struct rcp *rcp, const struct rcp_tx_cnf *hif_cnf)
 
     if (cnf.neigh && hif_cnf->frame_len) {
         ret = ieee802154_frame_parse(hif_cnf->frame, hif_cnf->frame_len,
-                                     &cnf.hdr, &cnf.ie_hdr, &ie_payload);
+                                     &hdr, &ie_hdr, &ie_payload);
         if (ret < 0) {
             WARN("%s: malformed frame", __func__);
             return;
         }
-        if (cnf.hdr.key_index) {
-            if (cnf.hdr.sec_level != IEEE802154_SEC_LEVEL_ENC_MIC64) {
+        if (hdr.key_index) {
+            if (hdr.sec_level != IEEE802154_SEC_LEVEL_ENC_MIC64) {
                 TRACE(TR_DROP, "drop %-9s: unsupported security level", "15.4-ack");
                 return;
             }
-            FATAL_ON(cnf.hdr.key_index < 1 || cnf.hdr.key_index > HIF_KEY_COUNT, 3);
-            if (cnf.neigh->frame_counter_min[cnf.hdr.key_index - 1] > cnf.hdr.frame_counter ||
-                cnf.neigh->frame_counter_min[cnf.hdr.key_index - 1] == UINT32_MAX) {
+            FATAL_ON(hdr.key_index < 1 || hdr.key_index > HIF_KEY_COUNT, 3);
+            if (cnf.neigh->frame_counter_min[hdr.key_index - 1] > hdr.frame_counter ||
+                cnf.neigh->frame_counter_min[hdr.key_index - 1] == UINT32_MAX) {
                 TRACE(TR_TX_ABORT, "tx-abort %-9s: frame cnt=%u < cnt-min=%u for key-idx=%u src=%s",
-                      "15.4", cnf.hdr.frame_counter,
-                      cnf.neigh->frame_counter_min[cnf.hdr.key_index - 1],
-                      cnf.hdr.key_index,
+                      "15.4", hdr.frame_counter,
+                      cnf.neigh->frame_counter_min[hdr.key_index - 1],
+                      hdr.key_index,
                       tr_eui64(cnf.neigh->eui64.u8));
                 return;
             } else {
-                cnf.neigh->frame_counter_min[cnf.hdr.key_index - 1] = add32sat(cnf.hdr.frame_counter, 1);
+                cnf.neigh->frame_counter_min[hdr.key_index - 1] = add32sat(hdr.frame_counter, 1);
             }
         }
         ws_neigh_refresh(&ws->neigh_table, cnf.neigh, cnf.neigh->lifetime_s);
         cnf.neigh->rsl_in_dbm_unsecured = ws_ewma_next(cnf.neigh->rsl_in_dbm_unsecured,
                                                         hif_cnf->rx_power_dbm, WS_EWMA_SF);
-        if (cnf.hdr.key_index)
+        if (hdr.key_index)
             cnf.neigh->rsl_in_dbm = ws_ewma_next(cnf.neigh->rsl_in_dbm, hif_cnf->rx_power_dbm, WS_EWMA_SF);
-        if (ws_wh_rsl_read(cnf.ie_hdr.data, cnf.ie_hdr.data_size, &rsl)) {
+        if (ws_wh_rsl_read(ie_hdr.data, ie_hdr.data_size, &rsl)) {
             cnf.neigh->rsl_out_dbm = ws_ewma_next(cnf.neigh->rsl_out_dbm, rsl, WS_EWMA_SF);
             if (ws->phy.enable_apc) {
                 rate = ws_get_rate(cnf.frame_ctx.rates, hif_cnf->tx_retries + 1);
@@ -516,10 +518,10 @@ void ws_if_recv_cnf(struct rcp *rcp, const struct rcp_tx_cnf *hif_cnf)
                                 rate->tx_power_dbm, rsl, ws->phy.tx_power_dbm);
             }
         }
-        if (ws_wh_utt_read(cnf.ie_hdr.data, cnf.ie_hdr.data_size, &ie_utt))
+        if (ws_wh_utt_read(ie_hdr.data, ie_hdr.data_size, &ie_utt))
             ws_neigh_ut_update(&cnf.neigh->fhss, ie_utt.ufsi,
                                hif_cnf->timestamp_us, &cnf.neigh->eui64);
-        if (ws_wh_bt_read(cnf.ie_hdr.data, cnf.ie_hdr.data_size, &ie_bt))
+        if (ws_wh_bt_read(ie_hdr.data, ie_hdr.data_size, &ie_bt))
             ws_neigh_bt_update(&cnf.neigh->fhss, ie_bt.broadcast_slot_number,
                                ie_bt.broadcast_interval_offset, hif_cnf->timestamp_us);
     }
