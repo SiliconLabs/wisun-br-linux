@@ -83,8 +83,6 @@ void wsbr_tun_init(struct wsbr_ctxt *ctxt)
             tun_neigh_add_proxy(&ctxt->net_if.tun, &addr, ctxt->net_if.ndp_proxy_ifindex);
     }
 
-    // It is also possible to use Netlink interface through DEVCONF_ACCEPT_RA
-    // but this API is not mapped in libnl-route.
     tun_sysctl_set("/proc/sys/net/ipv6/conf", ctxt->net_if.tun.ifname, "accept_ra", "0");
     tun_sysctl_set("/proc/sys/net/ipv6/conf", ctxt->net_if.tun.ifname, "hop_limit", "100");
     if (strlen(ctxt->config.neighbor_proxy)) {
