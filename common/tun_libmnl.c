@@ -21,7 +21,7 @@
 
 #include "tun.h"
 
-static void tun_nlsend(struct tun_ctx *tun, mnl_cb_t recv_cb)
+static int tun_nlsend(struct tun_ctx *tun, mnl_cb_t recv_cb)
 {
     ssize_t ret;
 
@@ -32,9 +32,16 @@ static void tun_nlsend(struct tun_ctx *tun, mnl_cb_t recv_cb)
     FATAL_ON(ret < 0, 2, "mnl_socket_recvfrom: %m");
     ret = mnl_cb_run(tun->nlbuf, ret, tun->nlseq,
                      mnl_socket_get_portid(tun->nlsock), recv_cb, tun);
-    FATAL_ON(ret < 0, 2, "mnl_cb_run: %m");
     tun->nlseq++;
+    return ret < 0 ? -errno : 0;
 }
+
+#define xtun_nlsend(tun, recv_cb) do { \
+    int _ret; \
+    \
+    _ret = tun_nlsend((tun), (recv_cb)); \
+    FATAL_ON(_ret < 0, 2, "%s: %s", __func__, strerror(-_ret)); \
+} while (0)
 
 // ip link set dev [tun->ifname] mtu 1280 txqueuelen 10 addrgenmode none
 // ip link set dev [tun->ifname] up
@@ -60,7 +67,7 @@ void tun_link_init(struct tun_ctx *tun)
     mnl_attr_put_u8(tun->nlbuf, IFLA_INET6_ADDR_GEN_MODE, IN6_ADDR_GEN_MODE_NONE);
     mnl_attr_nest_end(tun->nlbuf, nla[--i]);
     mnl_attr_nest_end(tun->nlbuf, nla[--i]);
-    tun_nlsend(tun, NULL);
+    xtun_nlsend(tun, NULL);
 
     // If "addrgenmode" is configured in the same netlink request setting the
     // interface "up", it seems to be ignored (or maybe applied after address
@@ -75,7 +82,7 @@ void tun_link_init(struct tun_ctx *tun)
     ifi->ifi_index  = tun->ifindex;
     ifi->ifi_flags  = IFF_UP;
     ifi->ifi_change = IFF_UP;
-    tun_nlsend(tun, NULL);
+    xtun_nlsend(tun, NULL);
 }
 
 static int __tun_link_check(const struct nlmsghdr *nlh, void *data)
@@ -133,7 +140,7 @@ void tun_link_check(struct tun_ctx *tun)
     ifi->ifi_index  = tun->ifindex;
     ifi->ifi_flags  = 0;
     ifi->ifi_change = 0;
-    tun_nlsend(tun, __tun_link_check);
+    xtun_nlsend(tun, __tun_link_check);
 }
 
 static void tun_addr_build(struct tun_ctx *tun, const struct in6_addr *addr, uint8_t prefix_len)
@@ -157,7 +164,7 @@ void tun_addr_add(struct tun_ctx *tun, const struct in6_addr *addr, uint8_t pref
     tun_addr_build(tun, addr, prefix_len);
     tun->nlbuf->nlmsg_type = RTM_NEWADDR;
     tun->nlbuf->nlmsg_flags |= NLM_F_CREATE | NLM_F_REPLACE;
-    tun_nlsend(tun, NULL);
+    xtun_nlsend(tun, NULL);
 }
 
 // ip addr del dev [tun->ifname] [addr]/[prefix_len]
@@ -165,7 +172,7 @@ void tun_addr_del(struct tun_ctx *tun, const struct in6_addr *addr, uint8_t pref
 {
     tun_addr_build(tun, addr, prefix_len);
     tun->nlbuf->nlmsg_type = RTM_DELADDR;
-    tun_nlsend(tun, NULL);
+    xtun_nlsend(tun, NULL);
 }
 
 static void tun_route_build(struct tun_ctx *tun, const struct in6_addr *addr)
@@ -194,7 +201,7 @@ void tun_route_add(struct tun_ctx *tun, const struct in6_addr *addr)
     tun_route_build(tun, addr);
     tun->nlbuf->nlmsg_type = RTM_NEWROUTE;
     tun->nlbuf->nlmsg_flags |= NLM_F_CREATE | NLM_F_REPLACE;
-    tun_nlsend(tun, NULL);
+    xtun_nlsend(tun, NULL);
 }
 
 // ip route del dev [tun->ifname] [addr]
@@ -202,7 +209,7 @@ void tun_route_del(struct tun_ctx *tun, const struct in6_addr *addr)
 {
     tun_route_build(tun, addr);
     tun->nlbuf->nlmsg_type = RTM_DELROUTE;
-    tun_nlsend(tun, NULL);
+    xtun_nlsend(tun, NULL);
 }
 
 static void tun_neigh_build_proxy(struct tun_ctx *tun, const struct in6_addr *addr, int ifindex)
@@ -226,7 +233,7 @@ void tun_neigh_add_proxy(struct tun_ctx *tun, const struct in6_addr *addr, int i
     tun_neigh_build_proxy(tun, addr, ifindex);
     tun->nlbuf->nlmsg_type = RTM_NEWNEIGH;
     tun->nlbuf->nlmsg_flags |= NLM_F_CREATE | NLM_F_REPLACE;
-    tun_nlsend(tun, NULL);
+    xtun_nlsend(tun, NULL);
 }
 
 // ip neigh del proxy [addr] dev [ifname]
@@ -234,7 +241,7 @@ void tun_neigh_del_proxy(struct tun_ctx *tun, const struct in6_addr *addr, int i
 {
     tun_neigh_build_proxy(tun, addr, ifindex);
     tun->nlbuf->nlmsg_type = RTM_DELNEIGH;
-    tun_nlsend(tun, NULL);
+    xtun_nlsend(tun, NULL);
 }
 
 void tun_impl_init(struct tun_ctx *tun)
