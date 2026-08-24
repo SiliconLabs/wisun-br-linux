@@ -40,7 +40,7 @@ enum {
 enum {
     IEEE802154_IE_ID_ESDU   = 0x0, // Unused
     IEEE802154_IE_ID_MLME   = 0x1, // Unused
-    IEEE802154_IE_ID_VEMDOR = 0x2, // Unused
+    IEEE802154_IE_ID_VENDOR = 0x2, // Unused
     IEEE802154_IE_ID_MPX    = 0x3, // Multiplexed IE (MPX-IE)
     IEEE802154_IE_ID_WP     = 0x4, // Wi-SUN Payload (WP-IE)
     IEEE802154_IE_ID_IETF   = 0x5, // Unused
