@@ -782,7 +782,7 @@ static void rcp_add_filter_src64(const struct storage_parse_info *info, void *ra
 
     if (config->filter_count && allow != config->filter_allow)
         FATAL(1, "allowed_mac64 and denied_mac64 are exclusive");
-    if (config->filter_count > ARRAY_SIZE(config->filter_src64))
+    if (config->filter_count >= ARRAY_SIZE(config->filter_src64))
         FATAL(1, "%s:%d: maximum number of denied MAC addresses reached",
               info->filename, info->linenr);
     if (parse_byte_array(config->filter_src64[config->filter_count].u8, sizeof(struct eui64), info->value))
