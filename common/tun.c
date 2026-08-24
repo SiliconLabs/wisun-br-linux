@@ -54,11 +54,8 @@ static int tun_addr_get(struct tun_ctx *tun, struct in6_addr *addr,
     int ret;
 
     ret = getifaddrs(&ifas);
-    if (ret < 0) {
-        ret = -errno;
-        freeifaddrs(ifas);
-        return ret;
-    }
+    if (ret < 0)
+        return -errno;
 
     for (ifa = ifas; ifa; ifa = ifa->ifa_next) {
         if (!ifa->ifa_addr)
