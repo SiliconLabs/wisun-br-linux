@@ -12,9 +12,11 @@
  * [1]: https://www.silabs.com/about-us/legal/master-software-license-agreement
  */
 #include <inttypes.h>
+#include <assert.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <poll.h>
 
@@ -27,6 +29,9 @@ struct module {
     int      ticks;
     struct timer_entry *timer_tmp;
     struct timer_group timer_group;
+
+    struct timer_entry *order[2];
+    int order_i;
 };
 
 static void timer_recursive(void *arg)
@@ -95,6 +100,32 @@ void timer_cb_del_ticks(struct timer_group *group, struct timer_entry *timer)
     }
 }
 
+static void timer_cb_order(struct timer_group *group, struct timer_entry *timer)
+{
+    struct module *mod = container_of(group, struct module, timer_group);
+
+    mod->order[mod->order_i++] = timer;
+}
+
+static void test_ordering(struct module *mod)
+{
+    struct timer_entry timer_1st = { .callback = timer_cb_order };
+    struct timer_entry timer_2nd = { .callback = timer_cb_order };
+
+    // Start timer_2nd before timer_1st but with a longer delay
+    timer_start_rel(&mod->timer_group, &timer_2nd, 2);
+    timer_start_rel(&mod->timer_group, &timer_1st, 1);
+
+    // Introduce delay to force timer_process() to handle both timers at once
+    usleep(3000);
+
+    timer_process();
+
+    // Ensure that timer_1st is triggered before timer_2nd.
+    assert(mod->order[0] == &timer_1st);
+    assert(mod->order[1] == &timer_2nd);
+}
+
 int main()
 {
     struct module mod = {
@@ -125,6 +156,8 @@ int main()
     pfd.events = POLLIN;
 
     timer_group_init(&mod.timer_group);
+
+    test_ordering(&mod);
 
     timer_call_later(timer_recursive, (int[]){ 10 }, sizeof(int));
 
