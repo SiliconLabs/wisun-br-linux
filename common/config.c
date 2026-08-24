@@ -214,7 +214,7 @@ void conf_set_netmask(const struct storage_parse_info *info, void *raw_dest, con
     int len;
 
     BUG_ON(raw_param);
-    if (sscanf(info->value, "%[0-9a-zA-Z:]/%d", mask, &len) != 2)
+    if (sscanf(info->value, "%45[0-9a-zA-Z:]/%d", mask, &len) != 2)
         FATAL(1, "%s:%d: invalid %s: %s", info->filename, info->linenr, info->key, info->value);
     if (len != 64)
         FATAL(1, "%s:%d: invalid prefix length: %d", info->filename, info->linenr, len);
