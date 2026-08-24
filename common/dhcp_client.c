@@ -153,7 +153,7 @@ static int dhcp_client_handle_iaaddr(struct dhcp_client *client, const uint8_t *
         TRACE(TR_DHCP, "dhcp: iaaddr add %s lifetime:%ds",
               tr_ipv6(client->iaaddr.ipv6.s6_addr), valid_lifetime_s);
         timer_start_rel(NULL, &client->iaaddr.valid_lifetime_timer,
-                        valid_lifetime_s * 1000);
+                        (uint64_t)valid_lifetime_s * 1000);
     } else {
         TRACE(TR_DHCP, "dhcp: iaaddr add %s lifetime:infinite", tr_ipv6(client->iaaddr.ipv6.s6_addr));
     }
@@ -208,7 +208,7 @@ static void dhcp_client_handle_ia_na(struct dhcp_client *client, const uint8_t *
      */
     if (t1_s != DHCPV6_LIFETIME_INFINITE) {
         TRACE(TR_DHCP, "dhcp: ia_na t1:%ds", t1_s);
-        timer_start_rel(NULL, &client->t1_timer, t1_s * 1000);
+        timer_start_rel(NULL, &client->t1_timer, (uint64_t)t1_s * 1000);
     } else {
         TRACE(TR_DHCP, "dhcp: ia_na t1:infinite");
     }
