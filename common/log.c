@@ -96,14 +96,14 @@ char *str_bytes(const void *in_start, size_t in_len, const void **in_done, char 
             if (opt & ELLIPSIS_ABRT)
                 BUG("buffer is too small");
             snprintf(ellipsis_ptr, out_end - ellipsis_ptr, "%s", ellipsis);
-            return out;
+            return out_start;
         }
         out += entry_len;
         in++;
     }
     if (in_done)
         *in_done = in;
-    return out;
+    return out_start;
 }
 
 char *str_key(const uint8_t *in, int in_len, char *out, int out_len)
