@@ -81,8 +81,7 @@ bool bitcmp0(const void *s1, size_t len)
     for (i = 0; i < nb_bytes; i++)
         if (s1_8[i])
             return false;
-    s1_8 += nb_bytes;
-    if (*s1_8 & mask)
+    if (nb_bits && (s1_8[nb_bytes] & mask))
         return false;
     return true;
 }
