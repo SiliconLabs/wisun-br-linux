@@ -477,7 +477,7 @@ static int dbus_start_pan_defect(sd_bus_message *m, void *userdata, sd_bus_error
     iobuf_push_le32(&buf, min_delay_s);
     iobuf_push_le32(&buf, max_delay_s);
     ws_ie_list_update(&wsbrd->net_if.ws_info.ie_list,
-                      WS_IE_TYPE_NESTED_SHORT, WP_WPIE_SL_PANDEFECT,
+                      WS_IE_TYPE_NESTED_SHORT, WS_WPIE_SL_PANDEFECT,
                       buf.data, buf.len, BIT(WS_FT_PC));
     iobuf_free(&buf);
     trickle_stop(&wsbrd->net_if.ws_info.mngt.trickle_pa, NULL);
@@ -490,7 +490,7 @@ static int dbus_stop_pan_defect(sd_bus_message *m, void *userdata, sd_bus_error 
     struct wsbr_ctxt *wsbrd = userdata;
 
     ws_ie_list_update(&wsbrd->net_if.ws_info.ie_list,
-                      WS_IE_TYPE_NESTED_SHORT, WP_WPIE_SL_PANDEFECT,
+                      WS_IE_TYPE_NESTED_SHORT, WS_WPIE_SL_PANDEFECT,
                       NULL, 0, 0);
     if (trickle_stopped(&wsbrd->net_if.ws_info.mngt.trickle_pa))
         trickle_start(&wsbrd->net_if.ws_info.mngt.trickle_pa, NULL);
