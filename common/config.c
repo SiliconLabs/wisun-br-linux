@@ -311,7 +311,7 @@ void conf_set_pem(const struct storage_parse_info *info, void *raw_dest, const v
     fd = open(info->value, O_RDONLY);
     FATAL_ON(fd < 0, 1, "%s:%d: %s: %m", info->filename, info->linenr, info->value);
     ret = fstat(fd, &st);
-    FATAL_ON(fd < 0, 1, "%s:%d: %s: %m", info->filename, info->linenr, info->value);
+    FATAL_ON(ret < 0, 1, "%s:%d: %s: %m", info->filename, info->linenr, info->value);
     dest->iov_base = realloc(dest->iov_base, st.st_size + 1);
     FATAL_ON(!dest->iov_base, 2, "%s: realloc(): %m", __func__);
     dest_str = (char *)dest->iov_base;
