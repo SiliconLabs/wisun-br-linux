@@ -33,13 +33,13 @@
  * are:
  *
  *   var &= ~MASK;
- *   var |= FIELD_PREP(val, mask);
+ *   var |= FIELD_PREP(mask, val);
  *
  * or (more usual finally):
  *
  *   var = 0;
- *   var |= FIELD_PREP(val1, mask2);
- *   var |= FIELD_PREP(val2, mask2);
+ *   var |= FIELD_PREP(mask1, val1);
+ *   var |= FIELD_PREP(mask2, val2);
  */
 #define __CTZ(value) __builtin_ctz(value)
 #define FIELD_GET(mask, reg) (((reg) & (mask)) >> __CTZ(mask))
