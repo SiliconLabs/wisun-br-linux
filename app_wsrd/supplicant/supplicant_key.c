@@ -189,7 +189,7 @@ static int supp_key_install_gtk(struct supp_ctx *supp, const struct kde_gtk *gtk
         TRACE(TR_IGNORE, "ignore: unsupported GTK KDE tx bit");
 
     key_id = FIELD_GET(KDE_GTK_MASK_KEY_ID, gtk_kde->flags);
-    if (key_id > count) {
+    if (key_id >= count) {
         TRACE(TR_DROP, "drop %-9s: invalid key-id=%u", "eapol-key", key_id);
         return -EINVAL;
     }
