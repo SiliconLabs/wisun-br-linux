@@ -739,8 +739,11 @@ len_err:
     return buf;
 }
 
-static buffer_t *ipv6_handle_routing_header(buffer_t *buf, struct net_if *cur, uint8_t *ptr, uint16_t payload_length, uint16_t *hdrlen_out, bool *forward_out, bool pre_fragment)
+static buffer_t *ipv6_handle_routing_header(buffer_t *buf, struct net_if *cur, uint8_t *ptr, uint16_t payload_length, uint16_t *hdrlen_out, bool pre_fragment)
 {
+    uint8_t segs_left;
+    uint16_t hlen;
+
     if (buf->options.ll_security_bypass_rx) {
         tr_warn("Routing header: Security check fail");
         return buffer_free(buf);
@@ -750,7 +753,7 @@ static buffer_t *ipv6_handle_routing_header(buffer_t *buf, struct net_if *cur, u
         return icmpv6_error(buf, cur, ICMPV6_TYPE_ERROR_PARAMETER_PROBLEM, ICMPV6_CODE_PARAM_PRB_HDR_ERR, 4);
     }
 
-    uint16_t hlen = (ptr[1] + 1) * 8;
+    hlen = (ptr[1] + 1) * 8;
     if (payload_length < hlen) {
         return icmpv6_error(buf, cur, ICMPV6_TYPE_ERROR_PARAMETER_PROBLEM, ICMPV6_CODE_PARAM_PRB_HDR_ERR, (ptr + 1) - buffer_data_pointer(buf));
     }
@@ -760,18 +763,12 @@ static buffer_t *ipv6_handle_routing_header(buffer_t *buf, struct net_if *cur, u
         return buf;
     }
 
-    uint8_t type = ptr[2];
-    uint8_t segs_left = ptr[3];
-    switch (type) {
-        default:
-            /* Unknown type: if segments left is 0, we ignore the header, else return an error */
-            if (segs_left == 0) {
-                *hdrlen_out = hlen;
-            } else {
-                return icmpv6_error(buf, cur, ICMPV6_TYPE_ERROR_PARAMETER_PROBLEM, ICMPV6_CODE_PARAM_PRB_HDR_ERR, (ptr + 2) - buffer_data_pointer(buf));
-            }
-            break;
-    }
+    /* We implement no routing header type. Per RFC 8200 4.4, ignore the header
+     * if Segments Left is 0, otherwise return a Parameter Problem. */
+    segs_left = ptr[3];
+    if (segs_left != 0)
+        return icmpv6_error(buf, cur, ICMPV6_TYPE_ERROR_PARAMETER_PROBLEM, ICMPV6_CODE_PARAM_PRB_HDR_ERR, (ptr + 2) - buffer_data_pointer(buf));
+    *hdrlen_out = hlen;
 
     return buf;
 }
@@ -1241,19 +1238,11 @@ buffer_t *ipv6_forwarding_up(buffer_t *buf)
                                           ptr - buffer_data_pointer(buf) < frag_offset);
                 nh_ptr = ptr;
                 break;
-            case IPV6_NH_ROUTING: {
-                bool forward = false;
-                buf = ipv6_handle_routing_header(buf, cur, ptr, payload_length, &hdrlen, &forward, ptr - buffer_data_pointer(buf) < frag_offset);
-                if (forward) {
-                    /* Note that forwarding will cope with looping back if next address is
-                     * actually ours. We do want to always treat it as forwarding, as we do
-                     * want hop counts decremented, etc.
-                     */
-                    return ipv6_consider_forwarding_unicast_packet(buf, cur);
-                }
+            case IPV6_NH_ROUTING:
+                buf = ipv6_handle_routing_header(buf, cur, ptr, payload_length, &hdrlen,
+                                                 ptr - buffer_data_pointer(buf) < frag_offset);
                 nh_ptr = ptr;
                 break;
-            }
             case IPV6_NH_UDP:
                 buf->info = (buffer_info_t)(B_DIR_UP | B_TO_UDP | B_FROM_IPV6_FWD);
                 /* UDP may want to generate ICMP "port unreachable", so we leave the
