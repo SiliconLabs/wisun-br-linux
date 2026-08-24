@@ -232,10 +232,10 @@ static size_t uart_legacy_rx_hdlc(struct bus *bus, uint8_t *buf, size_t buf_len)
         uart_read(bus);
 
     i = 0;
-    while (bus->uart.rx_buf[i] == 0x7E && i < bus->uart.rx_buf_len)
+    while (i < bus->uart.rx_buf_len && bus->uart.rx_buf[i] == 0x7E)
         i++;
     frame_start = i;
-    while (bus->uart.rx_buf[i] != 0x7E && i < bus->uart.rx_buf_len)
+    while (i < bus->uart.rx_buf_len && bus->uart.rx_buf[i] != 0x7E)
         i++;
     frame_len = i - frame_start + 1;
     if (bus->uart.init_phase && i >= bus->uart.rx_buf_len)
@@ -247,7 +247,7 @@ static size_t uart_legacy_rx_hdlc(struct bus *bus, uint8_t *buf, size_t buf_len)
     BUG_ON(buf_len < frame_len);
     memcpy(buf, bus->uart.rx_buf + frame_start, frame_len);
 
-    while (bus->uart.rx_buf[i] == 0x7E && i < bus->uart.rx_buf_len)
+    while (i < bus->uart.rx_buf_len && bus->uart.rx_buf[i] == 0x7E)
         i++;
     memmove(bus->uart.rx_buf, bus->uart.rx_buf + i, bus->uart.rx_buf_len - i);
     bus->uart.rx_buf_len -= i;
