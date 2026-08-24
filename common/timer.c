@@ -126,6 +126,7 @@ void timer_process(void)
     struct timer_ctxt *ctxt = timer_ctxt();
     uint64_t now_ms = time_now_ms(CLOCK_MONOTONIC);
     struct timer_entry *timer, *tmp;
+    struct timer_entry *trig_tail;
     struct timer_group *group;
     uint64_t val;
     ssize_t ret;
@@ -135,11 +136,17 @@ void timer_process(void)
     WARN_ON(val != 1);
 
     SLIST_FOREACH(group, &ctxt->groups, link) {
+        trig_tail = NULL;
         SLIST_FOREACH_SAFE(timer, &group->timers, link, tmp) {
             if (timer->expire_ms > now_ms)
                 break;
             SLIST_REMOVE_HEAD(&group->timers, link);
-            SLIST_INSERT_HEAD(&ctxt->trig_list, timer, link);
+            // NOTE: Insert to tail to invoke callbacks in expiry order.
+            if (trig_tail)
+                SLIST_INSERT_AFTER(trig_tail, timer, link);
+            else
+                SLIST_INSERT_HEAD(&ctxt->trig_list, timer, link);
+            trig_tail = timer;
         }
         while ((timer = SLIST_POP(&ctxt->trig_list, link))) {
             if (timer->expire_ms + 100 < now_ms)
