@@ -352,7 +352,7 @@ static buffer_t *icmpv6_ns_handler(buffer_t *buf)
         goto drop; // All included options have a length that is greater than zero.
     if (addr_is_ipv6_unspecified(buf->src_sa.address)) {
         // If the IP source address is the unspecified address,
-        if (!memcmp(buf->dst_sa.address, ADDR_MULTICAST_SOLICITED, sizeof(ADDR_MULTICAST_SOLICITED)))
+        if (memcmp(buf->dst_sa.address, ADDR_MULTICAST_SOLICITED, sizeof(ADDR_MULTICAST_SOLICITED)))
             goto drop; // the IP destination address is a solicited-node multicast address.
         if (has_sllao)
             goto drop; // there is no source link-layer address option in the message.
