@@ -583,7 +583,7 @@ static uint8_t ws_wp_nested_jm_get_metric_len(uint8_t metric_len)
 {
     static const int jm_len_conversion[] = { 0, 1, 2, 4 };
 
-    BUG_ON(metric_len > ARRAY_SIZE(jm_len_conversion));
+    BUG_ON(metric_len >= ARRAY_SIZE(jm_len_conversion));
     return jm_len_conversion[metric_len];
 }
 
