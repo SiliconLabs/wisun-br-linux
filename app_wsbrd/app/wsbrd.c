@@ -232,15 +232,6 @@ static void wsbr_rpl_target_add(struct rpl_root *root, struct rpl_target *target
 {
     struct wsbr_ctxt *ctxt = container_of(root, struct wsbr_ctxt, net_if.rpl_root);
 
-    ipv6_route_add_with_info(&ctxt->net_if,       // interface id
-                             target->prefix,      // prefix
-                             128,                 // prefix length
-                             in6addr_any.s6_addr, // next hop
-                             ROUTE_RPL_DAO_SR,    // source
-                             (void *)root,        // info
-                             0,                   // source id
-                             0xffffffff,          // lifetime
-                             0);                  // pref
     ipv6_neigh_add_proxy(&ctxt->net_if, (const struct in6_addr *)target->prefix);
 }
 
@@ -248,13 +239,6 @@ static void wsbr_rpl_target_del(struct rpl_root *root, struct rpl_target *target
 {
     struct wsbr_ctxt *ctxt = container_of(root, struct wsbr_ctxt, net_if.rpl_root);
 
-    ipv6_route_delete_with_info(&ctxt->net_if,       // interface id
-                                target->prefix,      // prefix
-                                128,                 // prefix length
-                                in6addr_any.s6_addr, // next hop
-                                ROUTE_RPL_DAO_SR,    // source
-                                (void *)root,        // info
-                                0);                  // source id
     dbus_emit_change("Nodes");
     dbus_emit_change("RoutingGraph");
     if (!ipv6_route_lookup(&ctxt->net_if, target->prefix))

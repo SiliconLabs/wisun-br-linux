@@ -812,7 +812,7 @@ void ipv6_route_add_aro(struct net_if *net_if, struct ipv6_neighbour *neigh)
 void ipv6_route_del_aro(struct net_if *net_if, struct ipv6_neighbour *neigh)
 {
     ipv6_route_delete(net_if, neigh->ip_address, 128, neigh->ip_address, ROUTE_ARO);
-    if (!ipv6_route_lookup(net_if, neigh->ip_address))
+    if (!ipv6_route_choose_next_hop(NULL, neigh->ip_address))
         ipv6_neigh_del_proxy(net_if, (const struct in6_addr *)neigh->ip_address);
     dbus_emit_change("RoutingGraph");
 }

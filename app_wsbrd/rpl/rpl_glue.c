@@ -201,5 +201,22 @@ void rpl_glue_init(struct net_if *net_if)
 {
     ipv6_set_exthdr_provider(ROUTE_RPL_DAO_SR, rpl_glue_srh_provider);
     ipv6_route_table_set_next_hop_fn(ROUTE_RPL_DAO_SR, rpl_glue_nxthop);
+    /*
+     * NOTES:
+     * - We use a single route for all RPL targets.
+     * - ARO routes will always be preferred over this RPL route.
+     *   See ipv6_route_is_better().
+     * - This does not prevent forwarding frames to the backhaul considering
+     *   rpl_glue_nxthop() invalidates the RPL DAO SR route if no RPL target
+     *   is found for the given destination.
+     *   See ipv6_consider_forwarding_unicast_packet().
+     */
+    ipv6_route_add_with_info(net_if,
+                             in6addr_any.s6_addr,
+                             0,
+                             in6addr_any.s6_addr,
+                             ROUTE_RPL_DAO_SR,
+                             &net_if->rpl_root, 0,
+                             0xffffffff, 0);
     addr_add_group(net_if, ADDR_LINK_LOCAL_ALL_RPL_NODES);
 }
