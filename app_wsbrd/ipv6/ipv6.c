@@ -1061,7 +1061,7 @@ static void ipv6_refresh_neighbor_lifetime(buffer_t *buf, const sockaddr_t *ll_s
         return;
 
     aro.status = NDP_ARO_STATUS_SUCCESS;
-    aro.lifetime = ws_neigh->lifetime_s / 60;
+    aro.lifetime = timer_duration_ms(&ipv6_neighbour->expiration) / 1000 / 60;
 
     nd_update_registration(buf->interface, ipv6_neighbour, &aro, ws_neigh);
 }
