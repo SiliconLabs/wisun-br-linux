@@ -64,10 +64,10 @@ struct ws_neigh *ws_neigh_add(struct ws_neigh_table *table,
      * - this neighbor link metrics refresh only applies to wsrd
      * - 2200s gives a 7min margin for probe retries.
      */
-    neigh->lifetime_s = WS_NEIGHBOR_LINK_TIMEOUT;
     neigh->eui64 = *eui64;
     neigh->timer.callback = ws_neigh_timer_cb;
-    timer_start_rel(&table->timer_group, &neigh->timer, neigh->lifetime_s * 1000);
+    timer_start_rel(&table->timer_group, &neigh->timer,
+                    WS_NEIGHBOR_LINK_TIMEOUT * 1000);
     neigh->rsl_in_dbm = NAN;
     neigh->rsl_in_dbm_unsecured = NAN;
     neigh->rsl_out_dbm = NAN;
@@ -83,7 +83,7 @@ struct ws_neigh *ws_neigh_add(struct ws_neigh_table *table,
     if (table->on_add)
         table->on_add(table, neigh);
     TRACE(TR_NEIGH_15_4, "neigh-15.4 add %s lifetime=%us",
-          tr_eui64(neigh->eui64.u8), neigh->lifetime_s);
+          tr_eui64(neigh->eui64.u8), WS_NEIGHBOR_LINK_TIMEOUT);
     return neigh;
 }
 
@@ -317,18 +317,18 @@ void ws_neigh_trust(struct ws_neigh_table *table, struct ws_neigh *neigh)
     if (neigh->trusted_device)
         return;
 
-    timer_start_rel(&table->timer_group, &neigh->timer, neigh->lifetime_s * 1000);
+    timer_start_rel(&table->timer_group, &neigh->timer,
+                    timer_duration_ms(&neigh->timer));
     neigh->trusted_device = true;
-    TRACE(TR_NEIGH_15_4, "neigh-15.4 set %s lifetime=%us (trusted)",
-          tr_eui64(neigh->eui64.u8), neigh->lifetime_s);
+    TRACE(TR_NEIGH_15_4, "neigh-15.4 set %s lifetime=%"PRIu64"s (trusted)",
+          tr_eui64(neigh->eui64.u8), timer_duration_ms(&neigh->timer) / 1000);
 }
 
 void ws_neigh_refresh(struct ws_neigh_table *table, struct ws_neigh *neigh, uint32_t lifetime_s)
 {
-    neigh->lifetime_s = lifetime_s;
-    timer_start_rel(&table->timer_group, &neigh->timer, neigh->lifetime_s * 1000);
+    timer_start_rel(&table->timer_group, &neigh->timer, lifetime_s * 1000);
     TRACE(TR_NEIGH_15_4, "neigh-15.4 set %s lifetime=%us (refresh)",
-          tr_eui64(neigh->eui64.u8), neigh->lifetime_s);
+          tr_eui64(neigh->eui64.u8), lifetime_s);
 }
 
 /*
