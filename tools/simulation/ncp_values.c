@@ -49,6 +49,7 @@ int ncp_status(int err)
         { SL_STATUS_NOT_SUPPORTED,     ENOTSUP },
         { SL_STATUS_ALLOCATION_FAILED, ENOMEM },
         { SL_STATUS_INVALID_PARAMETER, EINVAL },
+        { SL_STATUS_NOT_FOUND,         ENOENT },
     };
     int status;
 

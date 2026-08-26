@@ -21,6 +21,7 @@
 #include "common/ipv6/ipv6_addr.h"
 #include "common/log.h"
 #include "common/string_extra.h"
+#include "common/ws/ws_mode_switch.h"
 #include "tools/simulation/ncp_iface.h"
 #include "tools/simulation/ncp_socket.h"
 #include "tools/simulation/ncp_values.h"
@@ -168,6 +169,39 @@ static void ncp_set_txpow_ddbm(const void *_req, const void *req_data, void *_cn
     }
 
     wsrd->config.rcp.tx_power_dbm = txpow_ddbm / 10;
+}
+
+static void ncp_set_ms(const void *_req, const void *req_data, void *_cnf, void *cnf_data)
+{
+    static const uint8_t modes[] = {
+        [SL_WISUN_MODE_SWITCH_DISABLED] = WS_MODE_SWITCH_DISABLED,
+        [SL_WISUN_MODE_SWITCH_ENABLED]  = WS_MODE_SWITCH_PHY,
+        [SL_WISUN_MODE_SWITCH_DEFAULT]  = WS_MODE_SWITCH_DEFAULT,
+    };
+    const sl_wisun_msg_set_mode_switch_req_t *req = _req;
+    sl_wisun_msg_set_mode_switch_cnf_t *cnf = _cnf;
+    struct ws_neigh *neigh = NULL;
+    struct wsrd *wsrd = &g_wsrd;
+    struct eui64 eui64;
+    int ret, mode;
+
+    memcpy(&eui64, &req->body.neighbor_address, 8);
+    if (!eui64_is_bc(&eui64)) {
+        neigh = ws_neigh_get(&wsrd->ws.neigh_table, &eui64);
+        if (!neigh) {
+            cnf->body.status = htole32(SL_STATUS_NOT_FOUND);
+            return;
+        }
+    }
+    if (req->body.mode > ARRAY_SIZE(modes)) {
+        cnf->body.status = htole32(SL_STATUS_NOT_SUPPORTED);
+        return;
+    }
+    mode = modes[req->body.mode];
+    if (req->body.reserved[0] && mode == WS_MODE_SWITCH_PHY)
+        mode = WS_MODE_SWITCH_MAC;
+    ret = ws_mode_switch_set(&wsrd->ws.phy, neigh, mode, req->body.phy_mode_id);
+    cnf->body.status = htole32(ncp_status(-ret));
 }
 
 static sl_status_t ncp_set_pem(struct iovec *out, const char *buf, size_t buf_len, bool append)
@@ -443,7 +477,7 @@ void ns3_ncp_recv(const void *_req, const void *req_data, void *_cnf, void *cnf_
         [SL_WISUN_MSG_SET_REGULATION_REQ_ID]                 = { ncp_set_regulation, sizeof(sl_wisun_msg_set_regulation_req_t),                SL_WISUN_MSG_SET_REGULATION_CNF_ID,                 sizeof(sl_wisun_msg_set_regulation_cnf_t) },
         [SL_WISUN_MSG_SET_DEVICE_PRIVATE_KEY_ID_REQ_ID]      = { NULL,              sizeof(sl_wisun_msg_set_device_private_key_id_req_t),      SL_WISUN_MSG_SET_DEVICE_PRIVATE_KEY_ID_CNF_ID,      sizeof(sl_wisun_msg_set_device_private_key_id_cnf_t) },
         [SL_WISUN_MSG_SET_ASYNC_FRAGMENTATION_REQ_ID]        = { NULL,              sizeof(sl_wisun_msg_set_async_fragmentation_req_t),        SL_WISUN_MSG_SET_ASYNC_FRAGMENTATION_CNF_ID,        sizeof(sl_wisun_msg_set_async_fragmentation_cnf_t) },
-        [SL_WISUN_MSG_SET_MODE_SWITCH_REQ_ID]                = { NULL,              sizeof(sl_wisun_msg_set_mode_switch_req_t),                SL_WISUN_MSG_SET_MODE_SWITCH_CNF_ID,                sizeof(sl_wisun_msg_set_mode_switch_cnf_t) },
+        [SL_WISUN_MSG_SET_MODE_SWITCH_REQ_ID]                = { ncp_set_ms,        sizeof(sl_wisun_msg_set_mode_switch_req_t),                SL_WISUN_MSG_SET_MODE_SWITCH_CNF_ID,                sizeof(sl_wisun_msg_set_mode_switch_cnf_t) },
         [SL_WISUN_MSG_SET_REGULATION_TX_THRESHOLDS_REQ_ID]   = { NULL,              sizeof(sl_wisun_msg_set_regulation_tx_thresholds_req_t),   SL_WISUN_MSG_SET_REGULATION_TX_THRESHOLDS_CNF_ID,   sizeof(sl_wisun_msg_set_regulation_tx_thresholds_cnf_t) },
         [SL_WISUN_MSG_SET_DEVICE_TYPE_REQ_ID]                = { ncp_set_devtype,   sizeof(sl_wisun_msg_set_device_type_req_t),                SL_WISUN_MSG_SET_DEVICE_TYPE_CNF_ID,                sizeof(sl_wisun_msg_set_device_type_cnf_t) },
         [SL_WISUN_MSG_SET_CONNECTION_PARAMS_REQ_ID]          = { ncp_set_conparams, sizeof(sl_wisun_msg_set_connection_params_req_t),          SL_WISUN_MSG_SET_CONNECTION_PARAMS_CNF_ID,          sizeof(sl_wisun_msg_set_connection_params_cnf_t) },
