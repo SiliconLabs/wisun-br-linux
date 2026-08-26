@@ -183,7 +183,7 @@ size_t ws_neigh_get_neigh_count(struct ws_neigh_table *table);
 
 void ws_neigh_trust(struct ws_neigh_table *table, struct ws_neigh *neigh);
 
-void ws_neigh_refresh(struct ws_neigh_table *table, struct ws_neigh *neigh, uint32_t lifetime_s);
+void ws_neigh_refresh(struct ws_neigh_table *table, struct ws_neigh *neigh, uint64_t lifetime_ms);
 
 uint32_t ws_neigh_get_pan_cost(struct ws_neigh *neigh);
 

@@ -276,7 +276,7 @@ void ws_if_recv_ind(struct rcp *rcp, const struct rcp_rx_ind *hif_ind)
                                  ws->phy.tx_power_dbm);
     else
         ws_neigh_refresh(&ws->neigh_table, ind.neigh,
-                         timer_duration_ms(&ind.neigh->timer) / 1000);
+                         timer_duration_ms(&ind.neigh->timer));
 
     if (ind.hdr.key_index) {
         if (ind.hdr.sec_level != IEEE802154_SEC_LEVEL_ENC_MIC64) {
@@ -499,7 +499,7 @@ static int ws_if_recv_ack(struct ws_ctx *ws, const struct ws_cnf *cnf)
         }
     }
     ws_neigh_refresh(&ws->neigh_table, cnf->neigh,
-                     timer_duration_ms(&cnf->neigh->timer) / 1000);
+                     timer_duration_ms(&cnf->neigh->timer));
     cnf->neigh->rsl_in_dbm_unsecured = ws_ewma_next(cnf->neigh->rsl_in_dbm_unsecured,
                                                     cnf->hif->rx_power_dbm, WS_EWMA_SF);
     if (hdr.key_index)

@@ -234,7 +234,7 @@ static void ws_llc_eapol_confirm(struct llc_data_base *base, struct llc_message 
     if (ws_neigh) {
         if (confirm->hif.status == HIF_STATUS_SUCCESS)
             ws_neigh_refresh(&base->net_if->ws_info.neighbor_storage, ws_neigh,
-                             timer_duration_ms(&ws_neigh->timer) / 1000);
+                             timer_duration_ms(&ws_neigh->timer));
         if (ws_wh_utt_read(confirm_data->headerIeList, confirm_data->headerIeListLength, &ie_utt))
             ws_neigh_ut_update(&ws_neigh->fhss, ie_utt.ufsi,
                                confirm->hif.timestamp_us, &ws_neigh->eui64);
@@ -278,13 +278,13 @@ static void ws_llc_data_confirm(struct llc_data_base *base, struct llc_message *
             if (ws_wh_utt_read(confirm_data->headerIeList, confirm_data->headerIeListLength, &ie_utt)) {
                 if (confirm->hif.status == HIF_STATUS_SUCCESS)
                     ws_neigh_refresh(&ws_info->neighbor_storage, ws_neigh,
-                                     timer_duration_ms(&ws_neigh->timer) / 1000);
+                                     timer_duration_ms(&ws_neigh->timer));
                 ws_neigh_ut_update(&ws_neigh->fhss, ie_utt.ufsi, confirm->hif.timestamp_us, &ws_neigh->eui64);
             }
             if (ws_wh_lutt_read(confirm_data->headerIeList, confirm_data->headerIeListLength, &ie_lutt))
                 if (confirm->hif.status == HIF_STATUS_SUCCESS)
                     ws_neigh_refresh(&ws_info->neighbor_storage, ws_neigh,
-                                     timer_duration_ms(&ws_neigh->timer) / 1000);
+                                     timer_duration_ms(&ws_neigh->timer));
             if (ws_wh_rsl_read(confirm_data->headerIeList, confirm_data->headerIeListLength, &ie_rsl)) {
                 ws_neigh->rsl_out_dbm = ws_ewma_next(ws_neigh->rsl_out_dbm, ie_rsl, WS_EWMA_SF);
                 if (ws_info->phy_config.enable_apc) {
@@ -582,7 +582,7 @@ static void ws_llc_data_lfn_ind(struct net_if *net_if, const mcps_data_ind_t *da
     if (data->Key.SecurityLevel)
         ws_neigh_trust(&net_if->ws_info.neighbor_storage, ws_neigh);
     ws_neigh_refresh(&net_if->ws_info.neighbor_storage, ws_neigh,
-                     timer_duration_ms(&ws_neigh->timer) / 1000);
+                     timer_duration_ms(&ws_neigh->timer));
     ws_wp_nested_pom_read(ie_wp.data, ie_wp.data_size, &ws_neigh->pom_ie);
     if (duplicated) {
         TRACE(TR_DROP, "drop %-9s: duplicate message", tr_ws_frame(WS_FT_DATA));
@@ -641,7 +641,7 @@ static void ws_llc_eapol_ffn_ind(struct net_if *net_if, const mcps_data_ind_t *d
         return;
 
     ws_neigh_refresh(&net_if->ws_info.neighbor_storage, ws_neigh,
-                     timer_duration_ms(&ws_neigh->timer) / 1000);
+                     timer_duration_ms(&ws_neigh->timer));
     ws_neigh->rsl_in_dbm_unsecured = ws_ewma_next(ws_neigh->rsl_in_dbm_unsecured, data->hif.rx_power_dbm, WS_EWMA_SF);
     ws_neigh->rx_power_dbm_unsecured = data->hif.rx_power_dbm;
     ws_neigh->lqi_unsecured = data->hif.lqi;
@@ -711,7 +711,7 @@ static void ws_llc_eapol_lfn_ind(struct net_if *net_if, const mcps_data_ind_t *d
         return;
 
     ws_neigh_refresh(&net_if->ws_info.neighbor_storage, ws_neigh,
-                     timer_duration_ms(&ws_neigh->timer) / 1000);
+                     timer_duration_ms(&ws_neigh->timer));
     ws_neigh->rsl_in_dbm_unsecured = ws_ewma_next(ws_neigh->rsl_in_dbm_unsecured, data->hif.rx_power_dbm, WS_EWMA_SF);
     ws_neigh->rx_power_dbm_unsecured = data->hif.rx_power_dbm;
     ws_neigh->lqi_unsecured = data->hif.lqi;

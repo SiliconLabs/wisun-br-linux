@@ -162,7 +162,7 @@ static void dc_auth_on_supp_gtk_installed(struct auth_ctx *auth_ctx, const struc
     if (timer_stopped(&dc->probe_timer)) {
         dc->probe_handle = -1;
         timer_start_rel(NULL, &dc->probe_timer, dc->probe_timer.period_ms);
-        ws_neigh_refresh(&dc->ws.neigh_table, neigh, DIRECT_CONNECT_NEIGH_LIFETIME_S);
+        ws_neigh_refresh(&dc->ws.neigh_table, neigh, DIRECT_CONNECT_NEIGH_LIFETIME_S * 1000);
     }
     dc->ws.gak_index = DC_KEY_INDEX;
 }

@@ -128,7 +128,7 @@ void ws_bootstrap_neighbor_add_cb(struct ws_neigh_table *table, struct ws_neigh 
     ipv6_neighbor = ipv6_neighbour_lookup_gua_by_eui64(&net_if->ipv6_neighbour_cache, ws_neigh->eui64.u8);
     if (ipv6_neighbor) {
         ws_neigh_trust(table, ws_neigh);
-        ws_neigh_refresh(table, ws_neigh, ipv6_neighbor->lifetime_s);
+        ws_neigh_refresh(table, ws_neigh, (uint64_t)ipv6_neighbor->lifetime_s * 1000);
         nd_restore_aro_routes_by_eui64(net_if, ws_neigh->eui64.u8);
     }
 }

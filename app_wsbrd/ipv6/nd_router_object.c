@@ -68,7 +68,8 @@ void nd_update_registration(struct net_if *cur_interface, ipv6_neighbour_t *neig
         if (!IN6_IS_ADDR_MULTICAST(neigh->ip_address)) {
             ipv6_route_add_aro(cur_interface, neigh);
             BUG_ON(!ws_neigh);
-            ws_neigh_refresh(&cur_interface->ws_info.neighbor_storage, ws_neigh, aro->lifetime * UINT32_C(60));
+            ws_neigh_refresh(&cur_interface->ws_info.neighbor_storage, ws_neigh,
+                             (uint64_t)aro->lifetime * 60 * 1000);
         }
     } else {
         neigh->lifetime_s = 0;

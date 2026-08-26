@@ -324,11 +324,11 @@ void ws_neigh_trust(struct ws_neigh_table *table, struct ws_neigh *neigh)
           tr_eui64(neigh->eui64.u8), timer_duration_ms(&neigh->timer) / 1000);
 }
 
-void ws_neigh_refresh(struct ws_neigh_table *table, struct ws_neigh *neigh, uint32_t lifetime_s)
+void ws_neigh_refresh(struct ws_neigh_table *table, struct ws_neigh *neigh, uint64_t lifetime_ms)
 {
-    timer_start_rel(&table->timer_group, &neigh->timer, lifetime_s * 1000);
-    TRACE(TR_NEIGH_15_4, "neigh-15.4 set %s lifetime=%us (refresh)",
-          tr_eui64(neigh->eui64.u8), lifetime_s);
+    timer_start_rel(&table->timer_group, &neigh->timer, lifetime_ms);
+    TRACE(TR_NEIGH_15_4, "neigh-15.4 set %s lifetime=%"PRIu64"s (refresh)",
+          tr_eui64(neigh->eui64.u8), lifetime_ms / 1000);
 }
 
 /*
