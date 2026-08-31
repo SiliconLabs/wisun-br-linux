@@ -163,6 +163,20 @@ static void wsrd_on_unregistration_timer_timeout(struct timer_group *group, stru
     join_state_transition(wsrd, wsrd->last_event);
 }
 
+static void wsrd_on_aro_set(struct ipv6_ctx *ipv6, struct ipv6_neigh *nce)
+{
+    struct wsrd *wsrd = container_of(ipv6, struct wsrd, ipv6);
+    struct ws_neigh *neigh;
+
+    // NOTE: Use the ARO lifetime as MAC neighbor lifetime.
+    neigh = ws_neigh_get(&wsrd->ws.neigh_table, &nce->eui64);
+    if (neigh)
+        ws_neigh_refresh(&wsrd->ws.neigh_table, neigh,
+                         timer_duration_ms(&nce->aro_lifetime));
+    else
+        WARN("neigh-ipv6 aro without neigh-15.4");
+}
+
 struct wsrd g_wsrd = {
     .ws.rcp.bus.fd = -1,
     .ws.rcp.on_reset  = wsrd_on_rcp_reset,
@@ -291,6 +305,7 @@ struct wsrd g_wsrd = {
 
     // Arbitrary, same lifetime as MAC neighbors
     .ipv6.aro_lifetime_ms = WS_NEIGHBOR_LINK_TIMEOUT * 1000,
+    .ipv6.on_aro_set = wsrd_on_aro_set,
     // Wi-SUN FAN 1.1v09 6.2.1.1 Configuration Parameters
     .ipv6.ncr_resp_window_ms = 10000,
     .ipv6.ncr_req_retries = 3,

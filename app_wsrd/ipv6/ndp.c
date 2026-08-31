@@ -475,6 +475,8 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
     timer_start_rel(&ipv6->timer_group, &nce->aro_lifetime, lifetime_ms);
     TRACE(TR_NEIGH_IPV6, "neigh-ipv6 aro %s set lifetime=%umin",
           tr_ipv6(addr->s6_addr), (int)(lifetime_ms / 1000 / 60));
+    if (ipv6->on_aro_set)
+        ipv6->on_aro_set(ipv6, nce);
 
     // NOTE: Parent will be discarded during parent selection as it is a child
     if (nce->rpl && nce->rpl->path_ctl) {

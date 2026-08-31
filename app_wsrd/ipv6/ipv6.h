@@ -34,6 +34,7 @@ struct ipv6_ctx {
     int reach_base_ms;  // BaseReachableTime
     int probe_delay_ms; // RetransDelay
     uint64_t aro_lifetime_ms;
+    void (*on_aro_set)(struct ipv6_ctx *ipv6, struct ipv6_neigh *nce);
     uint64_t ncr_resp_window_ms;
     int ncr_req_retries;
     struct timer_entry ncr_req_timer;
