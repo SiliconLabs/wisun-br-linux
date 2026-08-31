@@ -799,6 +799,7 @@ if(COMPILE_DEVTOOLS)
                 -Wl,--wrap=__tr_printf
                 -Wl,--wrap=join_state_transition
                 -Wl,--wrap=dbus_emit_change
+                -Wl,--wrap=ws_mode_switch_update
             )
             install(TARGETS wsrd-ns3 LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
         endif()

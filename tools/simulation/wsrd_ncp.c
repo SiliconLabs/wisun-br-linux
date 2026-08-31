@@ -551,6 +551,34 @@ void __wrap_dbus_emit_change(const char *property_name)
         ncp_ind_primary_parent_changed();
 }
 
+static void ncp_ind_ms_fallback(const struct eui64 *eui64)
+{
+    sl_wisun_evt_t ind = { };
+
+    ind.header.id = SL_WISUN_MSG_MODE_SWITCH_FALLBACK_IND_ID;
+    ind.header.length = htole16(sizeof(ind.header) + sizeof(ind.evt.mode_switch_fallback));
+    ind.evt.mode_switch_fallback.status = htole32(SL_STATUS_OK);
+    memcpy(&ind.evt.mode_switch_fallback.address, eui64, 8);
+    ncp_ind(&ind);
+}
+
+void __real_ws_mode_switch_update(const struct ws_phy_config *phy,
+                                  struct ws_neigh *neigh,
+                                  const struct rcp_rate_info *rates,
+                                  uint8_t tx_count, bool success);
+void __wrap_ws_mode_switch_update(const struct ws_phy_config *phy,
+                                  struct ws_neigh *neigh,
+                                  const struct rcp_rate_info *rates,
+                                  uint8_t tx_count, bool success)
+{
+    int ms_mode = neigh->ms_mode;
+
+    __real_ws_mode_switch_update(phy, neigh, rates, tx_count, success);
+    if (ms_mode != WS_MODE_SWITCH_DISABLED &&
+        neigh->ms_mode == WS_MODE_SWITCH_DISABLED)
+        ncp_ind_ms_fallback(&neigh->eui64);
+}
+
 void __real_join_state_transition(struct wsrd *wsrd, enum wsrd_event event);
 void __wrap_join_state_transition(struct wsrd *wsrd, enum wsrd_event event)
 {
