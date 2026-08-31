@@ -1,5 +1,7 @@
   - Fix short time window to refuse duplicate frames: packets could
     occasionally be received twice by applications.
+  - Automatically disable mode switch with a particular neighbor if
+    transmissions keep failing.
   - `wsbrd`: Allow ARIB regulation with FSK FEC: this config is valid as long
     as care is taken regarding packet sizes and TX budget restriction imposed
     by regulation.

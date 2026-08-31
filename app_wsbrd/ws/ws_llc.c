@@ -132,9 +132,6 @@ static int8_t ws_llc_mpx_data_cb_register(const mpx_api_t *api, mpx_data_confirm
 static uint16_t ws_llc_mpx_header_size_get(const mpx_api_t *api, uint16_t user_id);
 static void ws_llc_mpx_init(mpx_class_t *mpx_class);
 
-static void ws_llc_rate_handle_tx_conf(llc_data_base_t *base, const mcps_data_cnf_t *data, struct ws_neigh *neighbor);
-
-
 static void ws_llc_mpx_eapol_send(llc_data_base_t *base, llc_message_t *message);
 
 static uint8_t ws_llc_get_node_role(struct net_if *interface, const uint8_t eui64[8])
@@ -363,7 +360,9 @@ void ws_llc_mac_confirm_cb(struct net_if *net_if, const mcps_data_cnf_t *data,
             }
         }
 
-        ws_llc_rate_handle_tx_conf(base, data, ws_neigh);
+        ws_mode_switch_update(&base->net_if->ws_info.phy_config, ws_neigh,
+                              msg->rate_list, data->hif.tx_retries + 1,
+                              data->hif.status == HIF_STATUS_SUCCESS);
     }
 
     tx_confirm_duration = time_get_elapsed(CLOCK_MONOTONIC, msg->tx_time);
@@ -1470,46 +1469,6 @@ void ws_llc_update_timing_info(const struct ws_neigh *neigh)
             rcp_set_fhss_lfn_uc(rcp, handle_list, handle_count, &neigh->fhss);
     }
     free(handle_list);
-}
-
-#define MS_FALLBACK_MIN_SAMPLE 50
-#define MS_FALLBACK_MAX_SAMPLE 1000
-// Mode Switch rate management function
-static void ws_llc_rate_handle_tx_conf(llc_data_base_t *base, const mcps_data_cnf_t *data, struct ws_neigh *neighbor)
-{
-    struct ws_phy_config *schedule = &base->net_if->ws_info.phy_config;
-    uint8_t i;
-
-    if (data->success_phy_mode_id == schedule->params->phy_mode_id)
-        neighbor->ms_tx_count++;
-
-    if (data->hif.tx_retries) {
-        // Look for mode switch retries
-        for (i = 0; i < ARRAY_SIZE(data->retry_per_rate); i++) {
-            if (data->retry_per_rate[i].phy_mode_id == schedule->params->phy_mode_id) {
-                neighbor->ms_retries_count += data->retry_per_rate[i].retries;
-            }
-        }
-    }
-
-    // Mode switch fallback management
-    if (neighbor->ms_tx_count + neighbor->ms_retries_count > MS_FALLBACK_MIN_SAMPLE) {
-        if (neighbor->ms_retries_count > 4 * neighbor->ms_tx_count) {
-            // Fallback: disable mode switch
-            schedule->ms_mode = WS_MODE_SWITCH_DISABLED;
-
-            WARN("mode switch disabled for %s with phy_mode_id %d",
-                 tr_eui64(neighbor->eui64.u8), neighbor->ms_phy_mode_id);
-
-            neighbor->ms_tx_count = 0;
-            neighbor->ms_retries_count = 0;
-        }
-    }
-
-    if (neighbor->ms_tx_count + neighbor->ms_retries_count > MS_FALLBACK_MAX_SAMPLE) {
-        neighbor->ms_tx_count = 0;
-        neighbor->ms_retries_count = 0;
-    }
 }
 
 int8_t ws_llc_create(struct net_if *interface,

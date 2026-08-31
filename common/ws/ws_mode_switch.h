@@ -13,8 +13,10 @@
  */
 #ifndef WS_MODE_SWITCH_H
 #define WS_MODE_SWITCH_H
+#include <stdbool.h>
 #include <stdint.h>
 
+struct rcp_rate_info;
 struct ws_phy_config;
 struct ws_neigh;
 
@@ -39,5 +41,15 @@ int ws_mode_switch_set(struct ws_phy_config *phy,
 // Return the new PhyModeId to use for the neighbor or 0.
 uint8_t ws_mode_switch_get(const struct ws_phy_config *phy,
                            const struct ws_neigh *neigh);
+
+/*
+ * On TX confirmation, update mode switch statistics for a neighbor. If too
+ * many failure are observed, disable mode switch for that neighbor. "rates"
+ * contains the requested PHYs passed to the MAC.
+ */
+void ws_mode_switch_update(const struct ws_phy_config *phy,
+                           struct ws_neigh *neigh,
+                           const struct rcp_rate_info *rates,
+                           uint8_t tx_count, bool success);
 
 #endif

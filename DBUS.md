@@ -18,7 +18,9 @@ application.
 
 ### `SetLinkModeSwitch` (`ayuy`)
 
-Mode switch can be configured either globally or per neighbor.
+Mode switch can be configured either globally or per neighbor. A fallback
+mechanism is implemented to disable mode switch in case transmissions fail
+repeatedly.
 
 By default, all neighbors are set to follow global configuration.
 

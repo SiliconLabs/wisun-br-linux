@@ -110,8 +110,8 @@ struct ws_neigh {
     uint32_t frame_counter_min[HIF_KEY_COUNT];
     uint8_t ms_phy_mode_id;                                /*!< PhyModeId selected for Mode Switch with this neighbor */
     uint8_t ms_mode;                                       /*!< Mode switch mode */
-    uint32_t ms_tx_count;                                  /*!< Mode switch Tx success count */ // TODO: implement fallback mechanism in wbsrd
-    uint32_t ms_retries_count;                             /*!< Mode switch Tx retries */ // TODO: implement fallback mechanism in wsbrd
+    int ms_tx_success;  // Number of successful mode switch transmissions
+    int ms_tx_attempts; // Number of mode switch transmissions including retransmissions
 
     // TODO: Support ETX computation with mode switch as per FAN 1.1
     struct ws_etx ws_etx;
