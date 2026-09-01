@@ -181,21 +181,6 @@ void ws_neigh_bt_update(struct ws_neigh_fhss *fhss_data, uint16_t slot_number, u
     fhss_data->ffn.bc_interval_offset_ms  = interval_offset;
 }
 
-void ws_neigh_bs_update(const struct ws_fhss_config *fhss_config, struct ws_neigh_fhss *fhss_data,
-                        const struct ws_bs_ie *bs_ie)
-{
-    fhss_data->bc_chan_func = bs_ie->chan_plan.channel_function;
-    ws_chan_mask_from_ie(fhss_data->bc_channel_list, &bs_ie->chan_plan);
-    fhss_data->ffn.bc_interval_ms = bs_ie->broadcast_interval;
-    fhss_data->ffn.bc_dwell_interval_ms = bs_ie->dwell_interval;
-    fhss_data->ffn.bsi = bs_ie->broadcast_schedule_identifier;
-}
-
-bool ws_neigh_has_bs(const struct ws_neigh_fhss *fhss_data)
-{
-    return memzcmp(fhss_data->bc_channel_list, WS_CHAN_MASK_LEN);
-}
-
 void ws_neigh_lus_update(const struct ws_fhss_config *fhss_config,
                          struct ws_neigh *neigh,
                          const struct ws_generic_channel_info *chan_info,

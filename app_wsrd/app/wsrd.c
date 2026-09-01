@@ -468,7 +468,7 @@ static void wsrd_on_pref_parent_change(struct rpl_mrhof *mrhof, struct ipv6_neig
         wsrd->eapol_target_eui64 = neigh->eui64;
         // NOTE: GTKHASH-IE may have been received without any available parent
         ws_check_gtkhash(wsrd);
-        if (!ws_neigh_has_bs(&ws_neigh->fhss)) {
+        if (!ws_neigh->fhss.ffn.bt_rx_tstamp_us) {
             wsrd->fhss_bc_synced_to_target = false;
             return;
         }

@@ -80,6 +80,14 @@ static uint16_t ws_get_own_routing_cost(struct wsrd *wsrd)
     return ws_parent->ie_pan.routing_cost + (uint16_t)ws_parent->ws_etx.etx;
 }
 
+static void ws_set_bs(struct wsrd *wsrd, const struct ws_bs_ie *bs)
+{
+    wsrd->ws.fhss.bc_interval       = bs->broadcast_interval;
+    wsrd->ws.fhss.bsi               = bs->broadcast_schedule_identifier;
+    wsrd->ws.fhss.bc_dwell_interval = bs->dwell_interval;
+    ws_chan_mask_from_ie(wsrd->ws.fhss.bc_chan_mask, &bs->chan_plan);
+}
+
 void ws_sync_fhss_bc(struct wsrd *wsrd, const struct ws_neigh *ws_neigh)
 {
     struct ws_neigh *parent = ws_neigh_get(&wsrd->ws.neigh_table, &wsrd->eapol_target_eui64);
@@ -91,20 +99,16 @@ void ws_sync_fhss_bc(struct wsrd *wsrd, const struct ws_neigh *ws_neigh)
      * This avoids having to synchronize again on RX of a PC from our parent.
      */
     rcp_set_fhss_ffn_bc(&wsrd->ws.rcp,
-                        ws_neigh->fhss.ffn.bc_interval_ms,
-                        ws_neigh->fhss.ffn.bsi,
-                        ws_neigh->fhss.ffn.bc_dwell_interval_ms,
-                        ws_neigh->fhss.bc_channel_list,
+                        wsrd->ws.fhss.bc_interval,
+                        wsrd->ws.fhss.bsi,
+                        wsrd->ws.fhss.bc_dwell_interval,
+                        wsrd->ws.fhss.bc_chan_mask,
                         ws_neigh->fhss.ffn.bt_rx_tstamp_us,
                         ws_neigh->fhss.ffn.bc_slot_number,
                         ws_neigh->fhss.ffn.bc_interval_offset_ms,
                         parent ? parent->eui64.u8 : ws_neigh->eui64.u8,
                         parent ? parent->frame_counter_min : ws_neigh->frame_counter_min);
     wsrd->fhss_bc_synced_to_target = parent != NULL;
-    wsrd->ws.fhss.bc_interval = ws_neigh->fhss.ffn.bc_interval_ms;
-    wsrd->ws.fhss.bc_dwell_interval = ws_neigh->fhss.ffn.bc_dwell_interval_ms;
-    wsrd->ws.fhss.bsi = ws_neigh->fhss.ffn.bsi;
-    memcpy(wsrd->ws.fhss.bc_chan_mask, ws_neigh->fhss.bc_channel_list, sizeof(wsrd->ws.fhss.bc_chan_mask));
 }
 
 void ws_start_lfn_bc(struct wsrd *wsrd)
@@ -582,7 +586,7 @@ static void ws_pan_version_update(struct wsrd *wsrd, const struct ws_ind *ind,
     // NOTE: A PAN version change means the BR is alive.
     ws_pan_timeout_update(wsrd);
 
-    ws_neigh_bs_update(&wsrd->ws.fhss, &ind->neigh->fhss, &ies->bs);
+    ws_set_bs(wsrd, &ies->bs);
     ws_sync_fhss_bc(wsrd, ind->neigh);
 
     if (ies->has_lfnver) {
@@ -799,7 +803,7 @@ static void ws_recv_eapol(struct wsrd *wsrd, struct ws_ind *ind)
      */
     if (eui64_eq(&ind->hdr.src, &wsrd->eapol_target_eui64) ||
         eui64_eq(&ind->hdr.src, &wsrd->supp.auth_eui64)) {
-        if (!wsrd->fhss_bc_synced_to_target)
+        if (wsrd->ws.fhss.bc_interval && !wsrd->fhss_bc_synced_to_target)
             ws_sync_fhss_bc(wsrd, ind->neigh);
         /*
          *   Wi-SUN FAN 1.1v11 6.3.2.3.5.3 Frames for General Purpose Messaging
@@ -844,8 +848,11 @@ static void ws_recv_eapol_ffn(struct wsrd *wsrd, struct ws_ind *ind)
 
     if (ws_ie_validate_us(&wsrd->ws.fhss, &ind->ie_wp, &ie_us))
         ws_neigh_us_update(&wsrd->ws.fhss, &ind->neigh->fhss, &ie_us.chan_plan, ie_us.dwell_interval);
-    if (has_bs_ie)
-        ws_neigh_bs_update(&wsrd->ws.fhss, &ind->neigh->fhss, &ie_bs);
+
+    // NOTE: No PANVER-IE, only set broadcast from EAPoL in early join states.
+    if (eui64_eq(&ind->hdr.src, &wsrd->eapol_target_eui64) &&
+        has_bs_ie && wsrd->ws.pan_version < 0)
+        ws_set_bs(wsrd, &ie_bs);
 
     ws_recv_eapol(wsrd, ind);
 }
@@ -1058,12 +1065,6 @@ void ws_on_send_pcs(struct trickle *tkl, struct timer_group *group)
         ws_if_send_pcs(&wsrd->ws, wsrd->ws.pan_id);
 }
 
-/*
- * We may not have our parent's broadcast schedule information yet.
- * However, since we made it to JS 5, we received a PAN configuration from a
- * neighbor. Therefore, the information we sent in PC frames should still be
- * correct.
- */
 void ws_on_send_pc(struct trickle *tkl, struct timer_group *group)
 {
     struct wsrd *wsrd = container_of(tkl, struct wsrd, pc_tkl);
