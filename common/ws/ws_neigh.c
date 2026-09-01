@@ -23,6 +23,7 @@
 #include "common/ws/ws_lto.h"
 #include "common/ws/ws_regdb.h"
 #include "common/ws/ws_types.h"
+#include "common/ws/ws_chan_mask.h"
 #include "common/sys_queue_extra.h"
 #include "common/string_extra.h"
 #include "common/time_extra.h"
@@ -158,79 +159,12 @@ void ws_neigh_lnd_update(struct ws_neigh_fhss *fhss_data, const struct ws_lnd_ie
     fhss_data->lfn.lnd_rx_tstamp_us      = tstamp_us;
 }
 
-static void ws_neigh_excluded_mask_by_range(uint8_t channel_mask[WS_CHAN_MASK_LEN],
-                                            const struct ws_excluded_channel_range *range_info,
-                                            uint16_t number_of_channels)
-{
-    uint16_t range_start, range_stop;
-    const uint8_t *range_ptr = range_info->range_start;
-
-    for (int i = 0; i < range_info->number_of_range; i++) {
-        range_start = read_le16(range_ptr);
-        range_ptr += 2;
-        range_stop = MIN(read_le16(range_ptr), number_of_channels);
-        range_ptr += 2;
-        bitfill(channel_mask, false, range_start, range_stop);
-    }
-}
-
-static void ws_neigh_excluded_mask_by_mask(uint8_t channel_mask[WS_CHAN_MASK_LEN],
-                                           const struct ws_excluded_channel_mask *mask_info,
-                                           uint16_t number_of_channels)
-{
-    int nchan = MIN(number_of_channels, mask_info->mask_len_inline * 8);
-
-    for (int i = 0; i < nchan; i++)
-        if (bittest(mask_info->channel_mask, i))
-            bitclr(channel_mask, i);
-}
-
-static void ws_neigh_set_chan_list(const struct ws_fhss_config *fhss_config,
-                                   uint8_t chan_mask[WS_CHAN_MASK_LEN],
-                                   const struct ws_generic_channel_info *chan_info)
-{
-    struct chan_params params_custom = {
-        .reg_domain   = REG_DOMAIN_UNDEF,
-        .chan0_freq   = chan_info->plan.one.ch0 * 1000,
-        .chan_count   = chan_info->plan.one.number_of_channel,
-    };
-    const struct chan_params *params = NULL;
-
-    switch (chan_info->channel_plan) {
-    case 0:
-        params = ws_regdb_chan_params(chan_info->plan.zero.regulatory_domain, 0, chan_info->plan.zero.operating_class);
-        BUG_ON(!params);
-        break;
-    case 1:
-        params_custom.chan_spacing = ws_regdb_chan_spacing_from_id(chan_info->plan.one.channel_spacing),
-        params = &params_custom;
-        break;
-    case 2:
-        params = ws_regdb_chan_params(chan_info->plan.two.regulatory_domain, chan_info->plan.two.channel_plan_id, 0);
-        BUG_ON(!params);
-        break;
-    default:
-        BUG("unsupported channel plan: %d", chan_info->channel_plan);
-    }
-
-    ws_chan_mask_calc_reg(chan_mask, params);
-    if (chan_info->excluded_channel_ctrl == WS_EXC_CHAN_CTRL_RANGE)
-        ws_neigh_excluded_mask_by_range(chan_mask, &chan_info->excluded_channels.range, params->chan_count);
-    if (chan_info->excluded_channel_ctrl == WS_EXC_CHAN_CTRL_BITMASK)
-        ws_neigh_excluded_mask_by_mask(chan_mask, &chan_info->excluded_channels.mask, params->chan_count);
-}
-
 void ws_neigh_us_update(const struct ws_fhss_config *fhss_config, struct ws_neigh_fhss *fhss_data,
                         const struct ws_generic_channel_info *chan_info,
                         uint8_t dwell_interval)
 {
     fhss_data->uc_chan_func = chan_info->channel_function;
-    if (chan_info->channel_function == WS_CHAN_FUNC_FIXED) {
-        memset(fhss_data->uc_channel_list, 0, sizeof(fhss_data->uc_channel_list));
-        bitset(fhss_data->uc_channel_list, chan_info->function.zero.fixed_channel);
-    } else {
-        ws_neigh_set_chan_list(fhss_config, fhss_data->uc_channel_list, chan_info);
-    }
+    ws_chan_mask_from_ie(fhss_data->uc_channel_list, chan_info);
     fhss_data->ffn.uc_dwell_interval_ms = dwell_interval;
 }
 
@@ -251,12 +185,7 @@ void ws_neigh_bs_update(const struct ws_fhss_config *fhss_config, struct ws_neig
                         const struct ws_bs_ie *bs_ie)
 {
     fhss_data->bc_chan_func = bs_ie->chan_plan.channel_function;
-    if (bs_ie->chan_plan.channel_function == WS_CHAN_FUNC_FIXED) {
-        memset(fhss_data->bc_channel_list, 0, sizeof(fhss_data->bc_channel_list));
-        bitset(fhss_data->bc_channel_list, bs_ie->chan_plan.function.zero.fixed_channel);
-    } else {
-        ws_neigh_set_chan_list(fhss_config, fhss_data->bc_channel_list, &bs_ie->chan_plan);
-    }
+    ws_chan_mask_from_ie(fhss_data->bc_channel_list, &bs_ie->chan_plan);
     fhss_data->ffn.bc_interval_ms = bs_ie->broadcast_interval;
     fhss_data->ffn.bc_dwell_interval_ms = bs_ie->dwell_interval;
     fhss_data->ffn.bsi = bs_ie->broadcast_schedule_identifier;
@@ -282,12 +211,7 @@ void ws_neigh_lus_update(const struct ws_fhss_config *fhss_config,
     if (!chan_info)
         return; // Support chan plan tag 255 (reuse previous schedule)
     neigh->fhss.uc_chan_func = chan_info->channel_function;
-    if (chan_info->channel_function == WS_CHAN_FUNC_FIXED) {
-        memset(neigh->fhss.uc_channel_list, 0, sizeof(neigh->fhss.uc_channel_list));
-        bitset(neigh->fhss.uc_channel_list, chan_info->function.zero.fixed_channel);
-    } else {
-        ws_neigh_set_chan_list(fhss_config, neigh->fhss.uc_channel_list, chan_info);
-    }
+    ws_chan_mask_from_ie(neigh->fhss.uc_channel_list, chan_info);
 }
 
 bool ws_neigh_duplicate_packet_check(struct ws_neigh *neigh, uint8_t mac_dsn, uint64_t rx_timestamp)

@@ -16,6 +16,7 @@
 
 #include <stdint.h>
 
+struct ws_generic_channel_info;
 struct chan_params;
 
 // Arbitrary value used internally. There can theoretically be more than 256
@@ -53,5 +54,9 @@ int ws_chan_mask_ranges(const uint8_t chan_mask[WS_CHAN_MASK_LEN]);
  * ws_chan_mask_get_num((uint8_t[WS_CHAN_MASK_LEN]){ 0b11001100 }, 2) == 6
  */
 int ws_chan_mask_get_num(const uint8_t chan_mask[WS_CHAN_MASK_LEN], uint16_t num_skip_holes);
+
+// Compute a channel mask from a schedule Information Element (US-IE, BS-IE...)
+void ws_chan_mask_from_ie(uint8_t chan_mask[WS_CHAN_MASK_LEN],
+                          const struct ws_generic_channel_info *ie);
 
 #endif

@@ -14,6 +14,9 @@
 #include <errno.h>
 
 #include "common/ws/ws_regdb.h"
+#include "common/ws/ws_ie.h"
+#include "common/mathutils.h"
+#include "common/endian.h"
 #include "common/bits.h"
 #include "common/log.h"
 #include "common/hif.h"
@@ -102,4 +105,69 @@ int ws_chan_mask_get_num(const uint8_t chan_mask[WS_CHAN_MASK_LEN], uint16_t num
         num_skip_holes--;
     }
     return -ERANGE;
+}
+
+static void ws_chan_mask_exclude_ranges(uint8_t chan_mask[WS_CHAN_MASK_LEN],
+                                        const struct ws_excluded_channel_range *excl_ranges)
+{
+    const uint8_t *range_ptr = excl_ranges->range_start;
+    uint16_t range_start, range_stop;
+
+    for (int i = 0; i < excl_ranges->number_of_range; i++) {
+        range_start = read_le16(range_ptr);
+        range_ptr += 2;
+        range_stop = MIN(read_le16(range_ptr), WS_CHAN_MASK_LEN * 8 - 1);
+        range_ptr += 2;
+        bitfill(chan_mask, false, range_start, range_stop);
+    }
+}
+
+static void ws_chan_mask_exclude_mask(uint8_t chan_mask[WS_CHAN_MASK_LEN],
+                                      const struct ws_excluded_channel_mask *excl_mask)
+{
+    for (int i = 0; i < MIN(excl_mask->mask_len_inline, WS_CHAN_MASK_LEN); i++)
+        chan_mask[i] &= ~excl_mask->channel_mask[i];
+}
+
+void ws_chan_mask_from_ie(uint8_t chan_mask[WS_CHAN_MASK_LEN],
+                          const struct ws_generic_channel_info *ie)
+{
+    struct chan_params params_custom = {
+        .reg_domain = REG_DOMAIN_UNDEF,
+        .chan0_freq = ie->plan.one.ch0 * 1000,
+        .chan_count = ie->plan.one.number_of_channel,
+    };
+    const struct chan_params *params = NULL;
+
+    if (ie->channel_function == WS_CHAN_FUNC_FIXED) {
+        BUG_ON(ie->function.zero.fixed_channel >= WS_CHAN_MASK_LEN * 8);
+        memset(chan_mask, 0, WS_CHAN_MASK_LEN);
+        bitset(chan_mask, ie->function.zero.fixed_channel);
+        return;
+    }
+
+    switch (ie->channel_plan) {
+    case 0:
+        params = ws_regdb_chan_params(ie->plan.zero.regulatory_domain, 0,
+                                      ie->plan.zero.operating_class);
+        BUG_ON(!params);
+        break;
+    case 1:
+        params_custom.chan_spacing = ws_regdb_chan_spacing_from_id(ie->plan.one.channel_spacing),
+        params = &params_custom;
+        break;
+    case 2:
+        params = ws_regdb_chan_params(ie->plan.two.regulatory_domain,
+                                      ie->plan.two.channel_plan_id, 0);
+        BUG_ON(!params);
+        break;
+    default:
+        BUG("unsupported channel plan: %d", ie->channel_plan);
+    }
+
+    ws_chan_mask_calc_reg(chan_mask, params);
+    if (ie->excluded_channel_ctrl == WS_EXC_CHAN_CTRL_RANGE)
+        ws_chan_mask_exclude_ranges(chan_mask, &ie->excluded_channels.range);
+    if (ie->excluded_channel_ctrl == WS_EXC_CHAN_CTRL_BITMASK)
+        ws_chan_mask_exclude_mask(chan_mask, &ie->excluded_channels.mask);
 }
