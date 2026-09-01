@@ -317,6 +317,14 @@ static void ncp_get_version(const void *req, const void *req_data, void *_cnf, v
     cnf->body.build = htole16(SL_WISUN_VERSION_BUILD);
 }
 
+static void ncp_get_eui64(const void *req, const void *req_data, void *_cnf, void *cnf_data)
+{
+    sl_wisun_msg_get_mac_address_cnf_t *cnf = _cnf;
+    struct wsrd *wsrd = &g_wsrd;
+
+    memcpy(&cnf->body.address, &wsrd->ws.rcp.eui64, 8);
+}
+
 static void ncp_get_ip_addr(const void *_req, const void *req_data, void *_cnf, void *cnf_data)
 {
     const sl_wisun_msg_get_ip_address_req_t *req = _req;
@@ -461,7 +469,7 @@ void ns3_ncp_recv(const void *_req, const void *req_data, void *_cnf, void *cnf_
         [SL_WISUN_MSG_GET_SOCKET_OPTION_REQ_ID]              = { NULL,              sizeof(sl_wisun_msg_get_socket_option_req_t),              SL_WISUN_MSG_GET_SOCKET_OPTION_CNF_ID,              sizeof(sl_wisun_msg_get_socket_option_cnf_t) },
         [SL_WISUN_MSG_GET_JOIN_STATE_REQ_ID]                 = { ncp_get_join_state, sizeof(sl_wisun_msg_get_join_state_req_t),                SL_WISUN_MSG_GET_JOIN_STATE_CNF_ID,                 sizeof(sl_wisun_msg_get_join_state_cnf_t) },
         [SL_WISUN_MSG_CLEAR_CREDENTIAL_CACHE_REQ_ID]         = { NULL,              sizeof(sl_wisun_msg_clear_credential_cache_req_t),         SL_WISUN_MSG_CLEAR_CREDENTIAL_CACHE_CNF_ID,         sizeof(sl_wisun_msg_clear_credential_cache_cnf_t) },
-        [SL_WISUN_MSG_GET_MAC_ADDRESS_REQ_ID]                = { NULL,              sizeof(sl_wisun_msg_get_mac_address_req_t),                SL_WISUN_MSG_GET_MAC_ADDRESS_CNF_ID,                sizeof(sl_wisun_msg_get_mac_address_cnf_t) },
+        [SL_WISUN_MSG_GET_MAC_ADDRESS_REQ_ID]                = { ncp_get_eui64,     sizeof(sl_wisun_msg_get_mac_address_req_t),                SL_WISUN_MSG_GET_MAC_ADDRESS_CNF_ID,                sizeof(sl_wisun_msg_get_mac_address_cnf_t) },
         [SL_WISUN_MSG_SET_MAC_ADDRESS_REQ_ID]                = { NULL,              sizeof(sl_wisun_msg_set_mac_address_req_t),                SL_WISUN_MSG_SET_MAC_ADDRESS_CNF_ID,                sizeof(sl_wisun_msg_set_mac_address_cnf_t) },
         [SL_WISUN_MSG_RESET_STATISTICS_REQ_ID]               = { NULL,              sizeof(sl_wisun_msg_reset_statistics_req_t),               SL_WISUN_MSG_RESET_STATISTICS_CNF_ID,               sizeof(sl_wisun_msg_reset_statistics_cnf_t) },
         [SL_WISUN_MSG_GET_NEIGHBOR_COUNT_REQ_ID]             = { NULL,              sizeof(sl_wisun_msg_get_neighbor_count_req_t),             SL_WISUN_MSG_GET_NEIGHBOR_COUNT_CNF_ID,             sizeof(sl_wisun_msg_get_neighbor_count_cnf_t) },
