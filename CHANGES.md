@@ -1,3 +1,5 @@
+  - Increment MPL Sequence after reboot: previously the value of the last
+    packet was reused, causing the first packet to be dropped as a duplicate.
   - Fix short time window to refuse duplicate frames: packets could
     occasionally be received twice by applications.
   - Automatically disable mode switch with a particular neighbor if
