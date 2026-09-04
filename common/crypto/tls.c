@@ -97,6 +97,51 @@ static int tls_validate_cert_ext(void *ctx, mbedtls_x509_crt const *crt, mbedtls
     return -1;
 }
 
+// Wi-SUN FAN 1.1v12 6.5.1.1 Wi-SUN IDevID Construction
+static int tls_validate_idevid(void *ctx, mbedtls_x509_crt *crt, int depth, uint32_t *flags)
+{
+    mbedtls_x509_subject_alternative_name san;
+
+    if (depth)
+        return 0;
+
+    // AuthorityKeyIdentifier MUST contain only the keyIdentifier field
+    if (!crt->authority_key_id.keyIdentifier.p ||
+        crt->authority_key_id.authorityCertIssuer.buf.p ||
+        crt->authority_key_id.authorityCertSerialNumber.p)
+        WARN("unexpected AuthorityKeyIdentifier in client certificate");
+
+    /*
+     * KeyUsage MUST have digitalSignature bit set
+     *
+     * NOTE: Checked by MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_128_CCM_8.
+     */
+
+    /*
+     * SubjectAlternativeName MUST contain one and only one alternative name of
+     * type OtherName of type id-on-hardwareModule
+     */
+    if (crt->subject_alt_names.next ||
+        mbedtls_x509_parse_subject_alt_name(&crt->subject_alt_names.buf, &san) ||
+        san.type != MBEDTLS_X509_SAN_OTHER_NAME ||
+        MBEDTLS_OID_CMP(MBEDTLS_OID_ON_HW_MODULE_NAME, &san.san.other_name.type_id))
+        WARN("unexpected SubjectAlternativeName in client certificate");
+
+    // ExtendedKeyUsage MUST contain the object identifier id-kp-wisun-fan-device
+    if (!mbedtls_x509_crt_has_ext_type(crt, MBEDTLS_X509_EXT_EXTENDED_KEY_USAGE) ||
+        mbedtls_x509_crt_check_extended_key_usage(crt, MBEDTLS_OID_WISUN_FAN,
+                                                  MBEDTLS_OID_SIZE(MBEDTLS_OID_WISUN_FAN)))
+        WARN("missing id-kp-wisun-fan-device in client certificate");
+
+    /*
+     * ExtendedKeyUsage MUST contain the object identifier id-kp-clientAuth
+     *
+     * NOTE: Checked by MBEDTLS_SSL_IS_SERVER.
+     */
+
+    return 0;
+}
+
 int tls_load_pem(struct mbedtls_x509_crt *cert, const uint8_t *buf, size_t buf_len)
 {
     mbedtls_pem_context pem;
@@ -236,6 +281,8 @@ void tls_init(struct tls_ctx *tls, int endpoint, const struct tls_cfg *cfg)
     mbedtls_ssl_conf_cert_profile(&tls->ssl_config, &certificate_profile);
     mbedtls_ssl_conf_ca_chain(&tls->ssl_config, &tls->ca_cert, NULL);
     mbedtls_ssl_conf_authmode(&tls->ssl_config, MBEDTLS_SSL_VERIFY_REQUIRED);
+    if (endpoint == MBEDTLS_SSL_IS_SERVER)
+        mbedtls_ssl_conf_verify(&tls->ssl_config, tls_validate_idevid, NULL);
 
     mbedtls_ssl_conf_ciphersuites(&tls->ssl_config, tls_ciphersuites);
     mbedtls_ssl_conf_groups(&tls->ssl_config, tls_curves);
