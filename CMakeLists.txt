@@ -100,7 +100,7 @@ set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads)
 
 find_package(MbedTLS REQUIRED)
-if(MbedTLS_VERSION VERSION_LESS 3 OR
+if(MbedTLS_VERSION VERSION_LESS 3.6 OR
    MbedTLS_VERSION VERSION_GREATER_EQUAL 5)
    message(FATAL_ERROR "Unsupported MbedTLS ${MbedTLS_VERSION}")
 endif()

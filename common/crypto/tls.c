@@ -164,32 +164,18 @@ void tls_init(struct tls_ctx *tls, int endpoint, const struct tls_cfg *cfg)
      * All Wi-SUN certificates (device, root, and intermediate CA) must contain
      * only an EC P-256 public key in uncompressed format.
      */
-#if MBEDTLS_VERSION_NUMBER < 0x03010000
-    static const mbedtls_ecp_group_id tls_curves[] = {
-        MBEDTLS_ECP_DP_SECP256R1,
-        MBEDTLS_ECP_DP_NONE,
-    };
-#else
     static const uint16_t tls_curves[] = {
         MBEDTLS_SSL_IANA_TLS_GROUP_SECP256R1,
         MBEDTLS_SSL_IANA_TLS_GROUP_NONE,
     };
-#endif
     /*
      *   Wi-SUN FAN 1.1v08 - 6.5.1 Public Key Infrastructure
      * All Wi-SUN certificates MUST only be signed with SHA256withECDSA.
      */
-#if MBEDTLS_VERSION_NUMBER < 0x03020000
-    static const int tls_sig_hashes[] = {
-        MBEDTLS_MD_SHA256,
-        MBEDTLS_MD_NONE,
-    };
-#else
     static const uint16_t tls_sig_hashes[] = {
         (MBEDTLS_SSL_HASH_SHA256 << 8) | MBEDTLS_SSL_SIG_ECDSA,
         MBEDTLS_TLS1_3_SIG_NONE,
     };
-#endif
 #if MBEDTLS_VERSION_NUMBER < 0x04000000
     static mbedtls_ctr_drbg_context ctr_drbg;
     static mbedtls_entropy_context entropy;
@@ -228,13 +214,13 @@ void tls_init(struct tls_ctx *tls, int endpoint, const struct tls_cfg *cfg)
 #if MBEDTLS_VERSION_NUMBER >= 0x04000000
     ret = mbedtls_pk_parse_key(&tls->key, cfg->key.iov_base, cfg->key.iov_len, NULL, 0);
     FATAL_ON(ret, 1, "mbedtls_pk_parse_key: %s", tr_mbedtls_err(ret));
-    ret = mbedtls_pk_check_pair(mbedtls_x509_crt_pk(&tls->cert), &tls->key);
+    ret = mbedtls_pk_check_pair(&tls->cert.pk, &tls->key);
     FATAL_ON(ret < 0, 1, "certificate/key mismatch");
 #else
     ret = mbedtls_pk_parse_key(&tls->key, cfg->key.iov_base, cfg->key.iov_len, NULL, 0,
                                mbedtls_ctr_drbg_random, &ctr_drbg);
     FATAL_ON(ret, 1, "mbedtls_pk_parse_key: %s", tr_mbedtls_err(ret));
-    ret = mbedtls_pk_check_pair(mbedtls_x509_crt_pk(&tls->cert), &tls->key,
+    ret = mbedtls_pk_check_pair(&tls->cert.pk, &tls->key,
                                 mbedtls_ctr_drbg_random, &ctr_drbg);
     FATAL_ON(ret < 0, 1, "certificate/key mismatch");
 #endif
@@ -252,16 +238,8 @@ void tls_init(struct tls_ctx *tls, int endpoint, const struct tls_cfg *cfg)
     mbedtls_ssl_conf_authmode(&tls->ssl_config, MBEDTLS_SSL_VERIFY_REQUIRED);
 
     mbedtls_ssl_conf_ciphersuites(&tls->ssl_config, tls_ciphersuites);
-#if MBEDTLS_VERSION_NUMBER < 0x03010000
-    mbedtls_ssl_conf_curves(&tls->ssl_config, tls_curves);
-#else
     mbedtls_ssl_conf_groups(&tls->ssl_config, tls_curves);
-#endif
-#if MBEDTLS_VERSION_NUMBER < 0x03020000
-    mbedtls_ssl_conf_sig_hashes(&tls->ssl_config, tls_sig_hashes);
-#else
     mbedtls_ssl_conf_sig_algs(&tls->ssl_config, tls_sig_hashes);
-#endif
 
     if (g_enabled_traces & TR_MBEDTLS) {
         mbedtls_ssl_conf_dbg(&tls->ssl_config, tls_debug, NULL);

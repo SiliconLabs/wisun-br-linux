@@ -32,52 +32,6 @@
 #include <mbedtls/ssl.h>
 #include <psa/crypto.h>
 
-static inline const mbedtls_pk_context *mbedtls_x509_crt_pk(const mbedtls_x509_crt *crt)
-{
-#if MBEDTLS_VERSION_NUMBER >= 0x03010000
-    return &crt->pk;
-#else
-    return &crt->MBEDTLS_PRIVATE(pk);
-#endif
-}
-
-#if MBEDTLS_VERSION_NUMBER < 0x03010000
-#undef MBEDTLS_OID_CMP
-#define MBEDTLS_OID_CMP(oid_str, oid_buf) \
-    (MBEDTLS_OID_SIZE(oid_str) != (oid_buf)->MBEDTLS_PRIVATE(len) || \
-     memcmp((oid_str), (oid_buf)->MBEDTLS_PRIVATE(p), (oid_buf)->MBEDTLS_PRIVATE(len)))
-#endif
-
-#if MBEDTLS_VERSION_NUMBER < 0x03020000
-static inline bool mbedtls_ssl_is_handshake_over(struct mbedtls_ssl_context *ssl_ctx) {
-    return ssl_ctx->private_state == MBEDTLS_SSL_HANDSHAKE_OVER;
-}
-
-static inline const unsigned char *mbedtls_pem_get_buffer(mbedtls_pem_context *ctx, size_t *buflen)
-{
-    *buflen = ctx->MBEDTLS_PRIVATE(buflen);
-    return ctx->MBEDTLS_PRIVATE(buf);
-}
-
-typedef enum {
-    MBEDTLS_SSL_VERSION_UNKNOWN,
-    MBEDTLS_SSL_VERSION_TLS1_2 = 0x0303,
-    MBEDTLS_SSL_VERSION_TLS1_3 = 0x0304,
-} mbedtls_ssl_protocol_version;
-
-static inline void mbedtls_ssl_conf_min_tls_version(mbedtls_ssl_config *conf,
-                                                    mbedtls_ssl_protocol_version tls_version)
-{
-    mbedtls_ssl_conf_min_version(conf, tls_version >> 8, tls_version & 0xff);
-}
-
-static inline void mbedtls_ssl_conf_max_tls_version(mbedtls_ssl_config *conf,
-                                                    mbedtls_ssl_protocol_version tls_version)
-{
-    mbedtls_ssl_conf_max_version(conf, tls_version >> 8, tls_version & 0xff);
-}
-#endif // MBEDTLS_VERSION_NUMBER < 0x03020000
-
 #define XPSA(func, ...) do { \
     psa_status_t ret; \
     \
