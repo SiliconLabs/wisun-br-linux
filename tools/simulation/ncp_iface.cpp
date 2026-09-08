@@ -16,6 +16,7 @@
 
 extern "C" {
 #include "common/memutils.h"
+#include "common/bits.h"
 
 #include "ncp_iface.h"
 }
@@ -47,6 +48,8 @@ void ncp_ind(const sl_wisun_evt_t *ind)
      * invoked. A copy is made to ensure this.
      */
     memcpy(ind_cpy, ind, le16toh(ind->header.length));
+    ind_cpy->header.info = BIT(0); // SLI_WISUN_EVENT_INFO_FLAG_DYNAMIC
+
     ns3::Simulator::ScheduleWithContext(g_simulation_id, ns3::Seconds(0),
                                         __ncp_ind, ind_cpy);
 }
