@@ -126,6 +126,8 @@ enum rpl_cand_status rpl_cand_is_acceptable(struct ipv6_ctx *ipv6, struct ipv6_n
         return RPL_CAND_DISCARD_DODAGID;
     if (ipv6->rpl.dodag_verno != -1 && nce->rpl->dio.dodag_verno != ipv6->rpl.dodag_verno)
         return RPL_CAND_DISCARD_VERNO;
+    if (ntohs(nce->rpl->dio.rank) == RPL_RANK_INFINITE)
+        return RPL_CAND_DISCARD_RANK;
     return RPL_CAND_OK;
 }
 
