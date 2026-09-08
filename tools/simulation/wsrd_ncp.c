@@ -358,24 +358,25 @@ static void ncp_get_ip_addr(const void *_req, const void *req_data, void *_cnf, 
         cnf->body.status = htole32(SL_STATUS_NOT_FOUND);
 }
 
-static uint32_t ncp_join_state(void)
+static uint32_t ncp_join_state(bool substates)
 {
+    static const sl_wisun_join_state_t states[WSRD_STATE_COUNT] = {
+        [WSRD_STATE_DISCOVERY]     = SL_WISUN_JOIN_STATE_SELECT_PAN,
+        [WSRD_STATE_RECONNECT]     = SL_WISUN_JOIN_STATE_ACQUIRE_PAN_CONFIG,
+        [WSRD_STATE_AUTHENTICATE]  = SL_WISUN_JOIN_STATE_AUTHENTICATE,
+        [WSRD_STATE_CONFIGURE]     = SL_WISUN_JOIN_STATE_ACQUIRE_PAN_CONFIG,
+        [WSRD_STATE_RPL_PARENT]    = SL_WISUN_JOIN_STATE_CONFIGURE_ROUTING,
+        [WSRD_STATE_ROUTING]       = SL_WISUN_JOIN_STATE_CONFIGURE_ROUTING,
+        [WSRD_STATE_OPERATIONAL]   = SL_WISUN_JOIN_STATE_OPERATIONAL,
+        [WSRD_STATE_DISCONNECTING] = SL_WISUN_JOIN_STATE_DISCONNECTING,
+    };
     struct wsrd *wsrd = &g_wsrd;
     struct ipv6_neigh *parent;
 
     if (!g_has_thread)
         return SL_WISUN_JOIN_STATE_DISCONNECTED;
-    switch (wsrd->state) {
-    case WSRD_STATE_DISCOVERY:
-        return SL_WISUN_JOIN_STATE_SELECT_PAN;
-    case WSRD_STATE_AUTHENTICATE:
-        return SL_WISUN_JOIN_STATE_AUTHENTICATE;
-    case WSRD_STATE_CONFIGURE:
-    case WSRD_STATE_RECONNECT:
-        return SL_WISUN_JOIN_STATE_ACQUIRE_PAN_CONFIG;
-    case WSRD_STATE_RPL_PARENT:
-        return SL_WISUN_JOIN_STATE_PARENT_SELECT;
-    case WSRD_STATE_ROUTING:
+
+    if (substates && wsrd->state == WSRD_STATE_ROUTING) {
         parent = rpl_neigh_get_parent(&wsrd->ipv6, RPL_PATH_CTL_PREFERRED);
         BUG_ON(!parent || !parent->rpl);
         if (IN6_IS_ADDR_UNSPECIFIED(&wsrd->ipv6.dhcp.iaaddr.ipv6))
@@ -384,12 +385,9 @@ static uint32_t ncp_join_state(void)
             return SL_WISUN_JOIN_STATE_EARO;
         else
             return SL_WISUN_JOIN_STATE_DAO;
-    case WSRD_STATE_OPERATIONAL:
-        return SL_WISUN_JOIN_STATE_OPERATIONAL;
-    case WSRD_STATE_DISCONNECTING:
-        return SL_WISUN_JOIN_STATE_DISCONNECTING;
-    default:
-        BUG();
+    } else {
+        BUG_ON(wsrd->state < 0 || wsrd->state >= WSRD_STATE_COUNT);
+        return states[wsrd->state];
     }
 }
 
@@ -397,7 +395,7 @@ static void ncp_get_join_state(const void *req, const void *req_data, void *_cnf
 {
     sl_wisun_msg_get_join_state_cnf_t *cnf = _cnf;
 
-    cnf->body.join_state = htole32(ncp_join_state());
+    cnf->body.join_state = htole32(ncp_join_state(false));
 }
 
 static void ncp_get_rpl_info(const void *req, const void *req_data, void *_cnf, void *cnf_data)
@@ -595,7 +593,7 @@ void __wrap_join_state_transition(struct wsrd *wsrd, enum wsrd_event event)
     if (prev != wsrd->state) {
         ind.header.id = SL_WISUN_MSG_JOIN_STATE_IND_ID;
         ind.header.length = htole16(sizeof(ind.header) + sizeof(ind.evt.join_state));
-        ind.evt.join_state.join_state = htole32(ncp_join_state());
+        ind.evt.join_state.join_state = htole32(ncp_join_state(true));
         ind.evt.join_state.status = htole32(SL_STATUS_OK);
         ncp_ind(&ind);
     }
