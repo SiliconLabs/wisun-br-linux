@@ -303,11 +303,7 @@ static void ncp_set_devtype(const void *_req, const void *req_data, void *_cnf, 
 
 static void ncp_set_lfn_support(const void *_req, const void *req_data, void *_cnf, void *cnf_data)
 {
-    const sl_wisun_msg_set_lfn_support_req_t *req = _req;
-    sl_wisun_msg_set_lfn_support_cnf_t *cnf = _cnf;
-
-    if (req->body.lfn_limit)
-        cnf->body.status = htole32(SL_STATUS_NOT_SUPPORTED);
+    WARN("LFN parenting cannot be disabled or limited");
 }
 
 static void ncp_get_version(const void *req, const void *req_data, void *_cnf, void *cnf_data)
