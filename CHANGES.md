@@ -14,6 +14,9 @@
   - `wsrd`: Do not use fixed channel when reconnecting. This would happen when
     the first PAN selection failed, and frequency hopping would never be
     re-enabled after progressing to the next join state.
+  - `wsrd`: Leave operational state when current parents become unreachable:
+    previously new parents may be immediately selected, causing a transition
+    period without any valid routing state.
   - `wsrd`: Fix assertion failure when transitioning from reconnect to
     authenticate state.
 

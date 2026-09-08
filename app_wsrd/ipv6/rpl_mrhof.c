@@ -12,6 +12,7 @@
  * [1]: https://www.silabs.com/about-us/legal/master-software-license-agreement
  */
 #include <arpa/inet.h>
+#include <errno.h>
 #include <math.h>
 
 #include "app_wsrd/ipv6/ipv6.h"
@@ -364,6 +365,44 @@ static void rpl_cand_update(struct ipv6_ctx *ipv6)
             nce->rpl->cand_pref = 0;
 }
 
+static int rpl_mrhof_check_parent_loss(struct ipv6_ctx *ipv6)
+{
+    struct ipv6_neigh *parents_acked[RPL_PARENTS_MAX] = { };
+    struct ipv6_neigh *nce;
+
+    /*
+     * If we already had parents, ensure continuity of the routing state before
+     * selecting new parents. To remain reachable during a parent transition,
+     * these states must be maintained:
+     *   - IPv6 address must be registered to old parents using NS(ARO)
+     *   - Old parent must be registered at the BR using DAO
+     * In practice only the NS(ARO) is actively maintained. This implementation
+     * does not keep track of the DAO lifetime recorded by the BR so that
+     * information may expire and not be renewed.
+     *
+     * If all existing parents are unreachable, force parent selection failure.
+     * New parents may be selected by invoking parent selection again after
+     * performing disconnection procedures.
+     */
+    for (int i = 0; i < RPL_PARENTS_MAX; i++)
+        parents_acked[i] = SLIST_FIND(nce, &ipv6->neigh_cache, link,
+                                      nce->rpl && nce->rpl->path_ctl_acked == rpl_path_ctl_table[i]);
+    if (!parents_acked[0])
+        return 0;
+
+    for (int i = 0; i < RPL_PARENTS_MAX; i++)
+        if (parents_acked[i] && rpl_cand_is_acceptable(ipv6, parents_acked[i]) == RPL_CAND_OK)
+            return 0;
+
+    TRACE(TR_RPL, "rpl: no more valid parents, force parent loss before reselecting");
+
+    SLIST_FOREACH(nce, &ipv6->neigh_cache, link)
+        if (nce->rpl && nce->rpl->cand_pref > 0)
+            nce->rpl->cand_pref = 0;
+
+    return -EAGAIN;
+}
+
 // RFC 6719 3.2.2. Parent Selection Algorithm
 void rpl_mrhof_select_parents(struct ipv6_ctx *ipv6)
 {
@@ -373,6 +412,7 @@ void rpl_mrhof_select_parents(struct ipv6_ctx *ipv6)
     struct ipv6_neigh *parent_new;
     float cur_min_path_cost;
     uint32_t rank_limit;
+    bool parent_lost;
 
     rpl_cand_update(ipv6);
     rpl_get_parents(ipv6, parents_cur);
@@ -381,6 +421,8 @@ void rpl_mrhof_select_parents(struct ipv6_ctx *ipv6)
         if (parents_cur[i])
             parents_cur[i]->rpl->path_ctl = 0;
     }
+
+    parent_lost = rpl_mrhof_check_parent_loss(ipv6) < 0;
 
     if (parents_cur[0])
         rank_limit = rpl_mrhof_get_rank_limit(mrhof, ntohs(parents_cur[0]->rpl->config.max_rank_inc),
@@ -419,7 +461,9 @@ void rpl_mrhof_select_parents(struct ipv6_ctx *ipv6)
               ipv6->rpl.dodag_verno, cur_min_path_cost, ipv6->rpl.mrhof.max_link_metric, rank_limit);
 
         parent_new = rpl_mrhof_select_best_candidate(ipv6, parents_cur[i], cur_min_path_cost, rank_limit);
-        if (!parent_new && rpl_path_ctl_table[i] == RPL_PATH_CTL_PREFERRED && rank_limit != RPL_RANK_INFINITE) {
+        if (!parent_new && !parent_lost &&
+            rpl_path_ctl_table[i] == RPL_PATH_CTL_PREFERRED &&
+            rank_limit != RPL_RANK_INFINITE) {
             ipv6->rpl.mrhof.lowest_advertised_rank = RPL_RANK_INFINITE;
             rank_limit = RPL_RANK_INFINITE;
             TRACE(TR_RPL, "rpl: no %s parent selected, retry with rank-limit=%u",
