@@ -400,7 +400,7 @@ static void ipv6_own_aro_refresh(struct timer_group *group, struct timer_entry *
 
     BUG_ON(!neigh->rpl);
     // NOTE: do not refresh if not a parent anymore
-    if (!neigh->rpl->path_ctl)
+    if (!neigh->rpl->path_ctl && !neigh->rpl->path_ctl_acked)
         return;
     ipv6_nud_set_state(ipv6, neigh, IPV6_NUD_PROBE);
 }
