@@ -41,6 +41,7 @@ static void ipv6_neigh_storage_delete(const uint8_t *eui64)
 
 void ipv6_neigh_storage_save(struct ipv6_neighbour_cache *cache, const uint8_t *eui64)
 {
+    const time_t offset_s = time_get_storage_offset_s();
     char ipv6_str[INET6_ADDRSTRLEN];
     char time_str[STR_MAX_LEN_DATE];
     struct storage_parse_info *nvm;
@@ -59,7 +60,7 @@ void ipv6_neigh_storage_save(struct ipv6_neighbour_cache *cache, const uint8_t *
             continue;
         if (!cur->lifetime_s || timer_stopped(&cur->expiration))
             continue;
-        ts = cur->expiration.expire_ms / 1000 + time_get_storage_offset_s();
+        ts = cur->expiration.expire_ms / 1000 + offset_s;
         str_date(ts, time_str);
         str_ipv6(cur->ip_address, ipv6_str);
         fprintf(nvm->file, "ipv6[%d] = %s\n", i, ipv6_str);
@@ -78,6 +79,7 @@ void ipv6_neigh_storage_save(struct ipv6_neighbour_cache *cache, const uint8_t *
 static void ipv6_neigh_storage_load_neigh(struct ipv6_neighbour_cache *cache, const char *filename)
 {
     struct net_if *cur = container_of(cache, struct net_if, ipv6_neighbour_cache);
+    const time_t offset_s = time_get_storage_offset_s();
     struct ipv6_neighbour *ipv6_neighbors;
     struct ipv6_neighbour *ipv6_neigh;
     struct storage_parse_info *nvm;
@@ -121,7 +123,7 @@ static void ipv6_neigh_storage_load_neigh(struct ipv6_neighbour_cache *cache, co
             ipv6_neighbors[nvm->key_array_index].lifetime_s = strtoul(nvm->value, NULL, 0);
         } else if (!fnmatch("expiration\\[*]", nvm->key, 0)) {
             ipv6_neighbors[nvm->key_array_index].expiration.expire_ms =
-                (strtoull(nvm->value, NULL, 0) - time_get_storage_offset_s()) * 1000;
+                (strtoull(nvm->value, NULL, 0) - offset_s) * 1000;
         } else {
             WARN("%s:%d: invalid key: '%s'", nvm->filename, nvm->linenr, nvm->line);
         }

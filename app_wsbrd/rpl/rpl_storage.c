@@ -70,6 +70,7 @@ void rpl_storage_load_config(struct rpl_root *root, const char *filename)
 
 void rpl_storage_store_target(const struct rpl_root *root, const struct rpl_target *target)
 {
+    const time_t offset_s = time_get_storage_offset_s();
     char time_str[STR_MAX_LEN_DATE];
     char ipv6_str[STR_MAX_LEN_IPV6];
     struct storage_parse_info *nvm;
@@ -83,11 +84,11 @@ void rpl_storage_store_target(const struct rpl_root *root, const struct rpl_targ
         return;
 
     fprintf(nvm->file, "path_seq = %u\n", target->path_seq);
-    tstamp = target->path_seq_tstamp_s + time_get_storage_offset_s();
+    tstamp = target->path_seq_tstamp_s + offset_s;
     str_date(tstamp, time_str);
     fprintf(nvm->file, "# %s\n", time_str);
     fprintf(nvm->file, "path_seq_timestamp = %"PRIu64"\n",
-            (uint64_t)target->path_seq_tstamp_s + time_get_storage_offset_s());
+            (uint64_t)target->path_seq_tstamp_s + offset_s);
     fprintf(nvm->file, "dao_seq = %u\n", target->dao_seq);
     fprintf(nvm->file, "external = %u\n", target->external);
     for (uint8_t i = 0; i < root->pcs + 1; i++) {
