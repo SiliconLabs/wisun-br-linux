@@ -70,11 +70,6 @@ static void capture_record(struct capture_ctxt *ctxt, const void *buf, size_t bu
 static void capture_record_timers(struct capture_ctxt *ctxt)
 {
     struct iobuf_write iobuf = { };
-    struct timespec ts;
-    int ret;
-
-    ret = clock_gettime(CLOCK_MONOTONIC, &ts);
-    FATAL_ON(ret < 0, 2, "clock_gettime: %m");
 
     hif_push_u8(&iobuf, HIF_CMD_IND_REPLAY_TIMER);
     hif_push_u64(&iobuf, time_now_ms(CLOCK_MONOTONIC));
