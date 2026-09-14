@@ -115,7 +115,7 @@ static void rpl_transit_expire(struct timer_group *group, struct timer_entry *ti
     struct rpl_root *root = container_of(group, struct rpl_root, timer_group);
     time_t elapsed;
 
-    elapsed = time_get_elapsed(CLOCK_MONOTONIC, target->path_seq_tstamp_s);
+    elapsed = time_now_s(CLOCK_MONOTONIC) - target->path_seq_tstamp_s;
     for (uint8_t i = 0; i < root->pcs + 1; i++) {
         if (!memzcmp(target->transits + i, sizeof(struct rpl_transit)))
             continue;

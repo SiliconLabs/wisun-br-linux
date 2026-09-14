@@ -30,14 +30,6 @@ uint64_t time_now_ms(clockid_t clockid)
     return (uint64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
 }
 
-time_t time_get_elapsed(clockid_t clockid, time_t start)
-{
-    struct timespec tp;
-
-    clock_gettime(clockid, &tp);
-    return tp.tv_sec - start;
-}
-
 time_t time_get_storage_offset_s(void)
 {
     struct timespec tp_realtime, tp_monotonic;

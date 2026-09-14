@@ -20,8 +20,6 @@ time_t time_now_s(clockid_t clockid);
 
 uint64_t time_now_ms(clockid_t clockid);
 
-time_t time_get_elapsed(clockid_t clockid, time_t start);
-
 /*
  * We rely on monotonic clock everywhere. However, monotonic timestamps do
  * not survive to reboots. So timestamp stored on the disk must use realtime

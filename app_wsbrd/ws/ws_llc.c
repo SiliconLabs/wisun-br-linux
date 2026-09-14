@@ -365,7 +365,7 @@ void ws_llc_mac_confirm_cb(struct net_if *net_if, const mcps_data_cnf_t *data,
                               data->hif.status == HIF_STATUS_SUCCESS);
     }
 
-    tx_confirm_duration = time_get_elapsed(CLOCK_MONOTONIC, msg->tx_time);
+    tx_confirm_duration = time_now_s(CLOCK_MONOTONIC) - msg->tx_time;
 
     switch (msg->message_type) {
     case WS_FT_DATA:
