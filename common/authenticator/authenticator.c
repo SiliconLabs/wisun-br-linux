@@ -262,7 +262,7 @@ int auth_install_gtk(struct auth_ctx *auth, struct auth_gtk_group *gtk_group,
         timer_start_abs(&auth->timer_group, &new->expiration_timer, start_ms + expire_offset_ms);
     else
         // Start a very long timer since GTK Liveness is determined by timer_stopped()
-        timer_start_abs(&auth->timer_group, &new->expiration_timer, UINT64_MAX);
+        timer_start_abs(&auth->timer_group, &new->expiration_timer, INT64_MAX);
 
     /*
      *   Wi-SUN FAN 1.1v09 6.3.1.1 Configuration Parameters

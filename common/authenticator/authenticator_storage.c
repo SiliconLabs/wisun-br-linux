@@ -81,15 +81,18 @@ static void auth_storage_load_gtks(struct auth_ctx *auth, const uint64_t gtks_ex
     struct auth_gtk_group *gtk_group = &auth->gtk_group;
     int64_t now_ms = time_now_ms(CLOCK_MONOTONIC);
     struct ws_gtk *gtks = auth->gtks;
-    uint64_t expire_ms;
+    int64_t expire_ms;
     bool activate;
 
     for (uint8_t i = 0; i < ARRAY_SIZE(auth->gtks); i++) {
         expire_ms = gtks_expiration_ts_ms[i];
         if (!expire_ms)
             continue;
-        // NOTE: gtk_expire_offset = 0 results in expire_ms = UINT64_MAX for "infinite".
-        if (expire_ms != UINT64_MAX) {
+        /*
+         * NOTE: gtk_expire_offset = 0 results in expire_ms = INT64_MAX
+         * (previously UINT64_MAX) for "infinite".
+         */
+        if (expire_ms != INT64_MAX && expire_ms != UINT64_MAX) {
             if (storage_offset_ms > expire_ms ||  now_ms > expire_ms - storage_offset_ms) {
                 WARN("sec: %s expired", tr_gtkname(i));
                 continue;
@@ -319,7 +322,7 @@ void auth_storage_store_keys(const struct auth_ctx *auth, bool force_write)
 {
     const int64_t storage_offset_ms = time_get_storage_offset_ms();
     struct storage_parse_info *info;
-    uint64_t expire_ms;
+    int64_t expire_ms;
     char str_buf[256];
 
     info = storage_open_prefix("network-keys", "w");
@@ -361,16 +364,16 @@ void auth_storage_store_keys(const struct auth_ctx *auth, bool force_write)
         fprintf(info->file, "\n");
         str_key(auth->gtks[i].key, sizeof(auth->gtks[i].key), str_buf, sizeof(str_buf));
         expire_ms = auth->gtks[i].expiration_timer.expire_ms;
-        // NOTE: gtk_expire_offset = 0 results in expire_ms = UINT64_MAX for "infinite".
-        if (expire_ms != UINT64_MAX)
+        // NOTE: gtk_expire_offset = 0 results in expire_ms = INT64_MAX for "infinite".
+        if (expire_ms != INT64_MAX)
             expire_ms += storage_offset_ms;
         if (i < WS_GTK_COUNT) {
             fprintf(info->file, "gtk[%d] = %s\n", i, str_buf);
-            fprintf(info->file, "gtk[%d].expiration_timestamp_ms = %"PRIu64"\n", i, expire_ms);
+            fprintf(info->file, "gtk[%d].expiration_timestamp_ms = %"PRIi64"\n", i, expire_ms);
             fprintf(info->file, "gtk[%d].frame_counter = %"PRIu32"\n", i, auth->gtks[i].frame_counter);
         } else {
             fprintf(info->file, "lgtk[%d] = %s\n", i - WS_GTK_COUNT, str_buf);
-            fprintf(info->file, "lgtk[%d].expiration_timestamp_ms = %"PRIu64"\n", i - WS_GTK_COUNT, expire_ms);
+            fprintf(info->file, "lgtk[%d].expiration_timestamp_ms = %"PRIi64"\n", i - WS_GTK_COUNT, expire_ms);
             fprintf(info->file, "lgtk[%d].frame_counter = %"PRIu32"\n", i - WS_GTK_COUNT, auth->gtks[i].frame_counter);
         }
     }

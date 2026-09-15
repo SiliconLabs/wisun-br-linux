@@ -61,12 +61,12 @@ struct timer_group {
 
 struct timer_entry {
     int rounds; // Limit the number of times a periodic timer is triggered.
-    uint64_t period_ms;
+    int64_t period_ms;
     void (*callback)(struct timer_group *group, struct timer_entry *timer);
 
     // Read-only fields
-    uint64_t start_ms;
-    uint64_t expire_ms;
+    int64_t start_ms;
+    int64_t expire_ms;
     SLIST_ENTRY(timer_entry) link;
 };
 
@@ -83,10 +83,10 @@ void timer_process(void);
 void timer_group_init(struct timer_group *group);
 
 // Start a timer using an absolute monotonic time.
-void timer_start_abs(struct timer_group *group, struct timer_entry *timer, uint64_t expire_ms);
+void timer_start_abs(struct timer_group *group, struct timer_entry *timer, int64_t expire_ms);
 
 // Start a timer relative to the current time.
-void timer_start_rel(struct timer_group *group, struct timer_entry *timer, uint64_t offset_ms);
+void timer_start_rel(struct timer_group *group, struct timer_entry *timer, int64_t offset_ms);
 
 // Stop a timer.
 void timer_stop(struct timer_group *group, struct timer_entry *timer);
@@ -100,12 +100,12 @@ static inline bool timer_stopped(const struct timer_entry *timer)
     return !timer->expire_ms;
 }
 
-static inline uint64_t timer_duration_ms(const struct timer_entry *timer)
+static inline int64_t timer_duration_ms(const struct timer_entry *timer)
 {
     return timer->expire_ms - timer->start_ms;
 }
 
-static inline uint64_t timer_remaining_ms(const struct timer_entry *timer)
+static inline int64_t timer_remaining_ms(const struct timer_entry *timer)
 {
     const int64_t now_ms = time_now_ms(CLOCK_MONOTONIC);
 

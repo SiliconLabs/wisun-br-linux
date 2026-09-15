@@ -83,15 +83,19 @@ static void timer_schedule(void)
 
     timer = timer_next();
     if (timer) {
-        itp.it_value.tv_sec = timer->expire_ms / 1000;
-        itp.it_value.tv_nsec = (timer->expire_ms % 1000) * 1000000;
+        if (timer->expire_ms > 0) {
+            itp.it_value.tv_sec = timer->expire_ms / 1000;
+            itp.it_value.tv_nsec = (timer->expire_ms % 1000) * 1000000;
+        } else {
+            itp.it_value.tv_nsec = 1;
+        }
     }
     ret = timerfd_settime(timer_fd(), TFD_TIMER_ABSTIME, &itp, NULL);
     FATAL_ON(ret < 0, 2, "timerfd_settime: %m");
 }
 
 // Returns true if timer_schedule() should be called.
-static bool timer_start(struct timer_group *group, struct timer_entry *timer, uint64_t expire_ms)
+static bool timer_start(struct timer_group *group, struct timer_entry *timer, int64_t expire_ms)
 {
     struct timer_ctxt *ctxt = timer_ctxt();
     struct timer_entry *cur, *prev;
@@ -173,7 +177,7 @@ void timer_group_init(struct timer_group *group)
     SLIST_INSERT_HEAD(&ctxt->groups, group, link);
 }
 
-void timer_start_abs(struct timer_group *group, struct timer_entry *timer, uint64_t expire_ms)
+void timer_start_abs(struct timer_group *group, struct timer_entry *timer, int64_t expire_ms)
 {
     BUG_ON(!expire_ms);
     timer_stop(group, timer);
@@ -181,7 +185,7 @@ void timer_start_abs(struct timer_group *group, struct timer_entry *timer, uint6
         timer_schedule();
 }
 
-void timer_start_rel(struct timer_group *group, struct timer_entry *timer, uint64_t offset_ms)
+void timer_start_rel(struct timer_group *group, struct timer_entry *timer, int64_t offset_ms)
 {
     const int64_t start_ms = time_now_ms(CLOCK_MONOTONIC);
 
