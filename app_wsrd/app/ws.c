@@ -792,6 +792,7 @@ static void ws_recv_eapol(struct wsrd *wsrd, struct ws_ind *ind)
     struct iobuf_read buf = { };
     struct mpx_ie ie_mpx;
     uint8_t kmp_id;
+    int pan_size;
 
     ws_wp_nested_pom_read(ind->ie_wp.data, ind->ie_wp.data_size,
                           &ind->neigh->pom_ie);
@@ -830,15 +831,26 @@ static void ws_recv_eapol(struct wsrd *wsrd, struct ws_ind *ind)
                       wsrd->supp.auth_eui64.u8);
         supp_recv_eapol(&wsrd->supp, kmp_id,
                         iobuf_ptr(&buf), iobuf_remaining_size(&buf));
-    } else {
-        if (wsrd->ws.eapol_relay_fd < 0) {
-            TRACE(TR_TX_ABORT, "drop %s: eapol-relay not started", "15.4");
-            return;
-        }
+    } else if (wsrd->ws.eapol_relay_fd >= 0) {
         BUG_ON(IN6_IS_ADDR_UNSPECIFIED(&wsrd->ipv6.rpl.dodag_id));
         eapol_relay_send(wsrd->ws.eapol_relay_fd,
                          iobuf_ptr(&buf), iobuf_remaining_size(&buf),
                          &wsrd->ipv6.rpl.dodag_id, &ind->hdr.src, kmp_id);
+    } else {
+        TRACE(TR_TX_ABORT, "drop %s: eapol-relay not started", tr_ws_frame(WS_FT_EAPOL));
+        /*
+         *   Wi-SUN FAN 1.1v12 6.3.2.3.2.3 PAN Information Element (PAN-IE)
+         * A node unable to act as an EAPOL target MAY set this field [The
+         * Routing Cost] to the maximum value of 0xFFFF.
+         *
+         * NOTE: Send a PA in unicast to immediately inform the neighbor.
+         */
+        if (ind->neigh->node_role == WS_NR_ROLE_ROUTER) {
+            pan_size = ws_pan_size(wsrd);
+            if (pan_size < 0)
+                pan_size = 0;
+            ws_if_send_pa(&wsrd->ws, &ind->hdr.src, pan_size, 0xffff);
+        }
     }
 }
 
@@ -1054,7 +1066,7 @@ void ws_on_send_pa(struct trickle *tkl, struct timer_group *group)
         TRACE(TR_TX_ABORT, "tx-abort %-9s: parent's PAN metrics are not yet available", tr_ws_frame(WS_FT_PA));
         return;
     }
-    ws_if_send_pa(&wsrd->ws, pan_size, ws_get_own_routing_cost(wsrd));
+    ws_if_send_pa(&wsrd->ws, &EUI64_BC, pan_size, ws_get_own_routing_cost(wsrd));
 }
 
 void ws_on_send_pcs(struct trickle *tkl, struct timer_group *group)

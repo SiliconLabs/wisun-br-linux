@@ -660,11 +660,12 @@ void ws_if_send_pas(struct ws_ctx *ws)
     ws_if_send(ws, &req);
 }
 
-void ws_if_send_pa(struct ws_ctx *ws, uint16_t pan_size, uint16_t routing_cost)
+void ws_if_send_pa(struct ws_ctx *ws, const struct eui64 *dst,
+                   uint16_t pan_size, uint16_t routing_cost)
 {
     struct ws_req req = {
-        .dst            = EUI64_BC,
-        .pan_id         = ws->pan_id,
+        .dst            = *dst,
+        .pan_id         = eui64_is_bc(dst) ? ws->pan_id : UINT16_MAX,
         .wh_ies.utt     = true,
         .wp_ies.us      = true,
         .wp_ies.pan = &(struct ws_pan_ie) {
@@ -680,7 +681,8 @@ void ws_if_send_pa(struct ws_ctx *ws, uint16_t pan_size, uint16_t routing_cost)
         .wp_ies.jm      = ws->has_jm,
         .wp_ies.pom     = ws->phy.phy_op_modes[0] != 0,
         .frame_type     = WS_FT_PA,
-        .fhss_type      = HIF_FHSS_TYPE_ASYNC,
+        // NOTE: PA are normally async, allow unicast to accelerate some steps
+        .fhss_type      = eui64_is_bc(dst) ? HIF_FHSS_TYPE_ASYNC : HIF_FHSS_TYPE_FFN_UC,
     };
 
     ws_if_send(ws, &req);
