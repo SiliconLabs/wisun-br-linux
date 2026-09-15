@@ -38,7 +38,7 @@
 #define REPLAY_COUNTER_OFFSET 100
 
 static void auth_storage_load_group(struct auth_ctx *auth, struct auth_gtk_group *gtk_group,
-                                    uint64_t next_installation_ts_ms, uint64_t next_activation_ts_ms)
+                                    int64_t next_installation_ts_ms, int64_t next_activation_ts_ms)
 {
     const char *tr_gtk = gtk_group == &auth->gtk_group ? "gtk" : "lgtk";
     const int64_t storage_offset_ms = time_get_storage_offset_ms();
@@ -47,8 +47,7 @@ static void auth_storage_load_group(struct auth_ctx *auth, struct auth_gtk_group
     uint8_t slot_next;
 
     if (next_installation_ts_ms) {
-        if (storage_offset_ms > next_installation_ts_ms ||
-            now_ms > next_installation_ts_ms - storage_offset_ms) {
+        if (now_ms > next_installation_ts_ms - storage_offset_ms) {
             WARN("sec: next %s installation missed, installing new key", tr_gtk);
             if (ws_gtk_installed(&auth->gtks[slot_latest]))
                 slot_next = auth_gtk_slot_next(slot_latest);
@@ -63,18 +62,19 @@ static void auth_storage_load_group(struct auth_ctx *auth, struct auth_gtk_group
         }
     }
 
-    if (storage_offset_ms > next_activation_ts_ms || now_ms > next_activation_ts_ms - storage_offset_ms) {
+    if (now_ms > next_activation_ts_ms - storage_offset_ms) {
         WARN("sec: next %s activation missed, activating new key", tr_gtk);
         gtk_group->slot_active = auth_gtk_slot_next(gtk_group->slot_active);
         auth_activate_next_gtk(auth, gtk_group);
     } else {
-        timer_start_abs(&auth->timer_group, &gtk_group->activation_timer, next_activation_ts_ms - storage_offset_ms);
+        timer_start_abs(&auth->timer_group, &gtk_group->activation_timer,
+                        next_activation_ts_ms - storage_offset_ms);
         TRACE(TR_SECURITY, "sec: next %s activation=%"PRIu64, tr_gtk,
               gtk_group->activation_timer.expire_ms / 1000);
     }
 }
 
-static void auth_storage_load_gtks(struct auth_ctx *auth, const uint64_t gtks_expiration_ts_ms[WS_GTK_COUNT + WS_LGTK_COUNT])
+static void auth_storage_load_gtks(struct auth_ctx *auth, const int64_t gtks_expiration_ts_ms[WS_GTK_COUNT + WS_LGTK_COUNT])
 {
     const int64_t storage_offset_ms = time_get_storage_offset_ms();
     struct auth_gtk_group *lgtk_group = &auth->lgtk_group;
@@ -93,7 +93,7 @@ static void auth_storage_load_gtks(struct auth_ctx *auth, const uint64_t gtks_ex
          * (previously UINT64_MAX) for "infinite".
          */
         if (expire_ms != INT64_MAX && expire_ms != UINT64_MAX) {
-            if (storage_offset_ms > expire_ms ||  now_ms > expire_ms - storage_offset_ms) {
+            if (now_ms > expire_ms - storage_offset_ms) {
                 WARN("sec: %s expired", tr_gtkname(i));
                 continue;
             }
@@ -116,13 +116,13 @@ static void auth_storage_load_gtks(struct auth_ctx *auth, const uint64_t gtks_ex
 
 static bool auth_storage_load_keys(struct auth_ctx *auth)
 {
-    uint64_t gtks_expiration_ts_ms[WS_GTK_COUNT + WS_LGTK_COUNT] = { };
+    int64_t gtks_expiration_ts_ms[WS_GTK_COUNT + WS_LGTK_COUNT] = { };
     struct auth_gtk_group *lgtk_group = &auth->lgtk_group;
     struct auth_gtk_group *gtk_group = &auth->gtk_group;
-    uint64_t next_lgtk_installation_ts_ms = 0;
-    uint64_t next_gtk_installation_ts_ms = 0;
-    uint64_t next_lgtk_activation_ts_ms = 0;
-    uint64_t next_gtk_activation_ts_ms = 0;
+    int64_t next_lgtk_installation_ts_ms = 0;
+    int64_t next_gtk_installation_ts_ms = 0;
+    int64_t next_lgtk_activation_ts_ms = 0;
+    int64_t next_gtk_activation_ts_ms = 0;
     struct ws_gtk *gtks = auth->gtks;
     struct storage_parse_info *info;
     uint8_t installed_mask = 0;
@@ -141,20 +141,20 @@ static bool auth_storage_load_keys(struct auth_ctx *auth)
         } else if (!fnmatch("gtk.active_slot", info->key, 0)) {
             gtk_group->slot_active = (uint8_t)strtoul(info->value, NULL, 0);
         } else if (!fnmatch("gtk.next_installation_timestamp_ms", info->key, 0)) {
-            next_gtk_installation_ts_ms = strtoull(info->value, NULL, 0);
+            next_gtk_installation_ts_ms = strtoll(info->value, NULL, 0);
         } else if (!fnmatch("gtk.next_activation_timestamp_ms", info->key, 0)) {
-            next_gtk_activation_ts_ms = strtoull(info->value, NULL, 0);
+            next_gtk_activation_ts_ms = strtoll(info->value, NULL, 0);
         } else if (!fnmatch("lgtk.active_slot", info->key, 0)) {
             lgtk_group->slot_active = (uint8_t)strtoul(info->value, NULL, 0) + WS_GTK_COUNT;
         } else if (!fnmatch("lgtk.next_installation_timestamp_ms", info->key, 0)) {
-            next_lgtk_installation_ts_ms = strtoull(info->value, NULL, 0);
+            next_lgtk_installation_ts_ms = strtoll(info->value, NULL, 0);
         } else if (!fnmatch("lgtk.next_activation_timestamp_ms", info->key, 0)) {
-            next_lgtk_activation_ts_ms = strtoull(info->value, NULL, 0);
+            next_lgtk_activation_ts_ms = strtoll(info->value, NULL, 0);
         } else if (!fnmatch("gtk\\[*]", info->key, 0)) {
             if (parse_byte_array(gtks[info->key_array_index].key, sizeof(gtks[info->key_array_index].key), info->value))
                 FATAL(1, "%s:%d: invalid key: %s", info->filename, info->linenr, info->value);
         } else if (!fnmatch("gtk\\[*].expiration_timestamp_ms", info->key, 0)) {
-            gtks_expiration_ts_ms[info->key_array_index] = strtoull(info->value, NULL, 0);
+            gtks_expiration_ts_ms[info->key_array_index] = strtoll(info->value, NULL, 0);
         } else if (!fnmatch("gtk\\[*].frame_counter", info->key, 0)) {
              gtks[info->key_array_index].frame_counter = add32sat((uint32_t)strtoul(info->value, NULL, 0),
                                                                   WS_GTK_COUNTER_INC);
@@ -163,7 +163,7 @@ static bool auth_storage_load_keys(struct auth_ctx *auth)
                 sizeof(gtks[info->key_array_index + WS_GTK_COUNT].key), info->value))
                 FATAL(1, "%s:%d: invalid key: %s", info->filename, info->linenr, info->value);
         } else if (!fnmatch("lgtk\\[*].expiration_timestamp_ms", info->key, 0)) {
-            gtks_expiration_ts_ms[info->key_array_index + WS_GTK_COUNT] = strtoull(info->value, NULL, 0);
+            gtks_expiration_ts_ms[info->key_array_index + WS_GTK_COUNT] = strtoll(info->value, NULL, 0);
         } else if (!fnmatch("lgtk\\[*].frame_counter", info->key, 0)) {
              gtks[info->key_array_index + WS_GTK_COUNT].frame_counter = add32sat((uint32_t)strtoul(info->value, NULL, 0),
                                                                                  WS_GTK_COUNTER_INC);
@@ -215,14 +215,14 @@ static bool auth_storage_load_supplicant(struct auth_ctx *auth, const char *file
             if (parse_byte_array(supp->keys.pmk.key, sizeof(supp->keys.pmk.key), info->value))
                 FATAL(1, "%s:%d: invalid pmk: %s", info->filename, info->linenr, info->value);
         } else if (!fnmatch("pmk.installation_timestamp_s", info->key, 0)) {
-            supp->keys.pmk.installation_s = strtoull(info->value, NULL, 0) - storage_offset_s;
+            supp->keys.pmk.installation_s = strtoll(info->value, NULL, 0) - storage_offset_s;
         } else if (!fnmatch("pmk.replay_counter", info->key, 0)) {
             supp->keys.pmk.replay_counter = strtoll(info->value, NULL, 0) + REPLAY_COUNTER_OFFSET;
         } else if (!fnmatch("ptk", info->key, 0)) {
             if (parse_byte_array(supp->keys.ptk.key, sizeof(supp->keys.ptk.key), info->value))
                 FATAL(1, "%s:%d: invalid ptk: %s", info->filename, info->linenr, info->value);
         } else if (!fnmatch("ptk.installation_timestamp_s", info->key, 0)) {
-            supp->keys.ptk.installation_s = strtoull(info->value, NULL, 0) - storage_offset_s;
+            supp->keys.ptk.installation_s = strtoll(info->value, NULL, 0) - storage_offset_s;
         } else if (!fnmatch("gtkl", info->key, 0)) {
             supp->gtkl = (uint8_t)strtoul(info->value, NULL, 0);
         } else if (!fnmatch("lgtkl", info->key, 0)) {
