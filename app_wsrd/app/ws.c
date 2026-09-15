@@ -80,6 +80,22 @@ static uint16_t ws_get_own_routing_cost(struct wsrd *wsrd)
     return ws_parent->ie_pan.routing_cost + (uint16_t)ws_parent->ws_etx.etx;
 }
 
+static int ws_pan_size(struct wsrd *wsrd)
+{
+    const struct ipv6_neigh *ipv6_parent;
+    const struct ws_neigh *ws_parent;
+
+    ipv6_parent = rpl_neigh_get_parent(&wsrd->ipv6, RPL_PATH_CTL_PREFERRED);
+    if (!ipv6_parent)
+        return -ENODEV;
+    ws_parent = ws_neigh_get(&wsrd->ws.neigh_table, &ipv6_parent->eui64);
+    if (!ipv6_parent)
+        return -ENODEV;
+    if (!ws_parent->ie_pan.fan_tps_version)
+        return -EAGAIN;
+    return ws_parent->ie_pan.pan_size;
+}
+
 static void ws_set_bs(struct wsrd *wsrd, const struct ws_bs_ie *bs)
 {
     wsrd->ws.fhss.bc_interval       = bs->broadcast_interval;
@@ -1030,18 +1046,15 @@ void ws_on_send_pas(struct trickle *tkl, struct timer_group *group)
 void ws_on_send_pa(struct trickle *tkl, struct timer_group *group)
 {
     struct wsrd *wsrd = container_of(tkl, struct wsrd, pa_tkl);
-    const struct ipv6_neigh *ipv6_parent = rpl_neigh_get_parent(&wsrd->ipv6, RPL_PATH_CTL_PREFERRED);
-    const struct ws_neigh *ws_parent;
+    int pan_size;
 
-    BUG_ON(!ipv6_parent);
-    ws_parent = ws_neigh_get(&wsrd->ws.neigh_table, &ipv6_parent->eui64);
-    BUG_ON(!ws_parent);
-
-    if (!ws_parent->ie_pan.fan_tps_version) {
+    pan_size = ws_pan_size(wsrd);
+    if (pan_size < 0) {
+        BUG_ON(pan_size == -ENODEV);
         TRACE(TR_TX_ABORT, "tx-abort %-9s: parent's PAN metrics are not yet available", tr_ws_frame(WS_FT_PA));
         return;
     }
-    ws_if_send_pa(&wsrd->ws, ws_parent->ie_pan.pan_size, ws_get_own_routing_cost(wsrd));
+    ws_if_send_pa(&wsrd->ws, pan_size, ws_get_own_routing_cost(wsrd));
 }
 
 void ws_on_send_pcs(struct trickle *tkl, struct timer_group *group)
