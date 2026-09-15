@@ -30,6 +30,6 @@ int64_t time_now_ms(clockid_t clockid);
  * - Substract returned value from a realtime date to get a monotonic timestamp
  */
 time_t time_get_storage_offset_s(void);
-uint64_t time_get_storage_offset_ms(void);
+int64_t time_get_storage_offset_ms(void);
 
 #endif /* TIME_EXTRA_H */

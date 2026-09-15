@@ -30,7 +30,7 @@
 bool supp_storage_load(struct supp_ctx *supp)
 {
     uint64_t gtks_expiration_ts_ms[WS_GTK_COUNT + WS_LGTK_COUNT] = { };
-    uint64_t storage_offset_ms = time_get_storage_offset_ms();
+    const int64_t storage_offset_ms = time_get_storage_offset_ms();
     const int64_t now_ms = time_now_ms(CLOCK_MONOTONIC);
     struct storage_parse_info *info;
     struct eui64 eui64;
@@ -97,7 +97,7 @@ bool supp_storage_load(struct supp_ctx *supp)
 
 void supp_storage_store(struct supp_ctx *supp, bool force_write)
 {
-    uint64_t storage_offset_ms = time_get_storage_offset_ms();
+    const int64_t storage_offset_ms = time_get_storage_offset_ms();
     struct storage_parse_info *info;
     char str_buf[256];
 
