@@ -29,7 +29,7 @@
 
 bool supp_storage_load(struct supp_ctx *supp)
 {
-    uint64_t gtks_expiration_ts_ms[WS_GTK_COUNT + WS_LGTK_COUNT] = { };
+    int64_t gtks_expiration_ts_ms[WS_GTK_COUNT + WS_LGTK_COUNT] = { };
     const int64_t storage_offset_ms = time_get_storage_offset_ms();
     const int64_t now_ms = time_now_ms(CLOCK_MONOTONIC);
     struct storage_parse_info *info;
@@ -58,7 +58,7 @@ bool supp_storage_load(struct supp_ctx *supp)
             if (parse_byte_array(supp->gtks[info->key_array_index].key, sizeof(supp->gtks[info->key_array_index].key), info->value))
                 FATAL(1, "%s:%d: invalid key: %s", info->filename, info->linenr, info->value);
         } else if (!fnmatch("gtk\\[*].expiration_timestamp_ms", info->key, 0)) {
-            gtks_expiration_ts_ms[info->key_array_index] = strtoull(info->value, NULL, 0);
+            gtks_expiration_ts_ms[info->key_array_index] = strtoll(info->value, NULL, 0);
         } else if (!fnmatch("gtk\\[*].frame_counter", info->key, 0)) {
              supp->gtks[info->key_array_index].frame_counter = add32sat((uint32_t)strtoul(info->value, NULL, 0),
                                                                         WS_GTK_COUNTER_INC);
@@ -67,7 +67,7 @@ bool supp_storage_load(struct supp_ctx *supp)
                 sizeof(supp->gtks[info->key_array_index + WS_GTK_COUNT].key), info->value))
                 FATAL(1, "%s:%d: invalid key: %s", info->filename, info->linenr, info->value);
         } else if (!fnmatch("lgtk\\[*].expiration_timestamp_ms", info->key, 0)) {
-            gtks_expiration_ts_ms[info->key_array_index + WS_GTK_COUNT] = strtoull(info->value, NULL, 0);
+            gtks_expiration_ts_ms[info->key_array_index + WS_GTK_COUNT] = strtoll(info->value, NULL, 0);
         } else if (!fnmatch("lgtk\\[*].frame_counter", info->key, 0)) {
              supp->gtks[info->key_array_index + WS_GTK_COUNT].frame_counter = add32sat((uint32_t)strtoul(info->value, NULL, 0),
                                                                                        WS_GTK_COUNTER_INC);
@@ -80,12 +80,13 @@ bool supp_storage_load(struct supp_ctx *supp)
     for (uint8_t i = 0; i < ARRAY_SIZE(gtks_expiration_ts_ms); i++) {
         if (!gtks_expiration_ts_ms[i])
             continue;
-        if (storage_offset_ms > gtks_expiration_ts_ms[i] || now_ms > gtks_expiration_ts_ms[i] - storage_offset_ms) {
+        if (now_ms > gtks_expiration_ts_ms[i] - storage_offset_ms) {
             WARN("sec: %s expired", tr_gtkname(i));
             ws_gtk_clear(&supp->timer_group, &supp->gtks[i]);
             continue;
         }
-        timer_start_abs(&supp->timer_group, &supp->gtks[i].expiration_timer, gtks_expiration_ts_ms[i] - storage_offset_ms);
+        timer_start_abs(&supp->timer_group, &supp->gtks[i].expiration_timer,
+                        gtks_expiration_ts_ms[i] - storage_offset_ms);
         TRACE(TR_SECURITY, "sec: install %s=%s lifetime=%"PRIu64"s cnt=%u", tr_gtkname(i),
               tr_key(supp->gtks[i].key, sizeof(supp->gtks[i].key)),
               timer_remaining_ms(&supp->gtks[i].expiration_timer) / 1000,
