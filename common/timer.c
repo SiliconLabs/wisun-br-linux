@@ -123,8 +123,8 @@ static void timer_reset(struct timer_entry *timer)
 
 void timer_process(void)
 {
+    const int64_t now_ms = time_now_ms(CLOCK_MONOTONIC);
     struct timer_ctxt *ctxt = timer_ctxt();
-    uint64_t now_ms = time_now_ms(CLOCK_MONOTONIC);
     struct timer_entry *timer, *tmp;
     struct timer_entry *trig_tail;
     struct timer_group *group;
@@ -183,7 +183,7 @@ void timer_start_abs(struct timer_group *group, struct timer_entry *timer, uint6
 
 void timer_start_rel(struct timer_group *group, struct timer_entry *timer, uint64_t offset_ms)
 {
-    uint64_t start_ms = time_now_ms(CLOCK_MONOTONIC);
+    const int64_t start_ms = time_now_ms(CLOCK_MONOTONIC);
 
     timer_start_abs(group, timer, start_ms + offset_ms);
     // More accurate than what is set by timer_start_abs()

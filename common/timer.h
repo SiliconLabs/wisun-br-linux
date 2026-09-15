@@ -107,7 +107,7 @@ static inline uint64_t timer_duration_ms(const struct timer_entry *timer)
 
 static inline uint64_t timer_remaining_ms(const struct timer_entry *timer)
 {
-    const uint64_t now_ms = time_now_ms(CLOCK_MONOTONIC);
+    const int64_t now_ms = time_now_ms(CLOCK_MONOTONIC);
 
     return timer->expire_ms > now_ms ? timer->expire_ms - now_ms : 0;
 }

@@ -43,7 +43,7 @@ static void auth_storage_load_group(struct auth_ctx *auth, struct auth_gtk_group
     const char *tr_gtk = gtk_group == &auth->gtk_group ? "gtk" : "lgtk";
     uint8_t slot_latest = auth_gtk_slot_latest(auth, gtk_group);
     uint64_t storage_offset_ms = time_get_storage_offset_ms();
-    uint64_t now_ms = time_now_ms(CLOCK_MONOTONIC);
+    int64_t now_ms = time_now_ms(CLOCK_MONOTONIC);
     uint8_t slot_next;
 
     if (next_installation_ts_ms) {
@@ -79,7 +79,7 @@ static void auth_storage_load_gtks(struct auth_ctx *auth, const uint64_t gtks_ex
     uint64_t storage_offset_ms = time_get_storage_offset_ms();
     struct auth_gtk_group *lgtk_group = &auth->lgtk_group;
     struct auth_gtk_group *gtk_group = &auth->gtk_group;
-    uint64_t now_ms = time_now_ms(CLOCK_MONOTONIC);
+    int64_t now_ms = time_now_ms(CLOCK_MONOTONIC);
     struct ws_gtk *gtks = auth->gtks;
     uint64_t expire_ms;
     bool activate;

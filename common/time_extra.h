@@ -18,7 +18,7 @@
 
 time_t time_now_s(clockid_t clockid);
 
-uint64_t time_now_ms(clockid_t clockid);
+int64_t time_now_ms(clockid_t clockid);
 
 /*
  * We rely on monotonic clock everywhere. However, monotonic timestamps do
