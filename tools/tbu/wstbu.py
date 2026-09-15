@@ -446,6 +446,8 @@ def config_chan_plan_bcast():
     json = flask.request.get_json(force=True, silent=True)
     if wsbrd.service.active_state == 'active':
         return error(500, WSTBU_ERR_UNKNOWN, 'unsupported runtime operation')
+    if json.get('excludedChannelRange', []) or json.get('excludedChannelMask', []):
+        return error(500, WSTBU_ERR_UNKNOWN, 'unsupported excludedChannelRange/Mask')
     if err := config_chan_plan_common(json):
         return err
     wsbrd.config['broadcast_interval']       = json['bcastInterval']

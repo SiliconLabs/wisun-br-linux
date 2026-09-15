@@ -11,6 +11,8 @@
   - `wsbrd`: Fix memory leak when loading IPv6 neighbors from storage upon
     reboot.
   - `wsbrd`: Fix not inserting POM-IE with single PhyModeId in PA frames.
+  - `wsbrd`: `allowed_channels` is no longer applied to broadcast when not in
+    single channel mode.
   - `wsrd`: Do not use fixed channel when reconnecting. This would happen when
     the first PAN selection failed, and frequency hopping would never be
     re-enabled after progressing to the next join state.

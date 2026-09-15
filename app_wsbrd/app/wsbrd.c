@@ -352,7 +352,18 @@ static void wsbr_configure_ws(struct wsbr_ctxt *ctxt)
         bitand(fhss->bc_chan_mask, ctxt->config.ws_custom_allowed_channels, 256);
     }
     bitand(fhss->uc_chan_mask, ctxt->config.ws_allowed_channels, 256);
-    bitand(fhss->bc_chan_mask, ctxt->config.ws_allowed_channels, 256);
+
+    /*
+     *   Wi-SUN FAN 1.1v12 6.3.2.3.2.1.3 Field Definitions
+     * For the BS-IE [...], the Excluded Channel Control field MUST be set to 0
+     *
+     * NOTE: Fixed channel does not result in advertising exclusions. We still
+     * apply and advertise the custom mask if requested with an explicit
+     * channel plan since the BS-IE constraint does not exist in FAN 1.0.
+     */
+    if (ws_chan_mask_get_fixed(ctxt->config.ws_allowed_channels) >= 0)
+        bitand(fhss->bc_chan_mask, ctxt->config.ws_allowed_channels, 256);
+
     if (!memzcmp(fhss->uc_chan_mask, sizeof(fhss->uc_chan_mask)))
         FATAL(1, "combination of allowed_channels and regulatory/custom_allowed_channels constraints results in no valid channel (see --list-rf-configs)");
 
