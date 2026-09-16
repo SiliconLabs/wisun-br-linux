@@ -64,7 +64,7 @@ void ipv6_neigh_storage_save(struct ipv6_neighbour_cache *cache, const uint8_t *
         str_date(ts, time_str);
         str_ipv6(cur->ip_address, ipv6_str);
         fprintf(nvm->file, "ipv6[%d] = %s\n", i, ipv6_str);
-        fprintf(nvm->file, "lifetime[%d] = %u\n", i, cur->lifetime_s);
+        fprintf(nvm->file, "lifetime[%d] = %"PRIi64"\n", i, (int64_t)cur->lifetime_s);
         fprintf(nvm->file, "# %s\n", time_str);
         fprintf(nvm->file, "expiration[%d] = %"PRIu64"\n", i, (uint64_t)ts);
         i++;
@@ -120,7 +120,7 @@ static void ipv6_neigh_storage_load_neigh(struct ipv6_neighbour_cache *cache, co
             WARN_ON(ret != 1, "%s:%d: invalid value: %s", nvm->filename, nvm->linenr, nvm->value);
             ipv6_neighbors[nvm->key_array_index].type = IP_NEIGHBOUR_REGISTERED;
         } else if (!fnmatch("lifetime\\[*]", nvm->key, 0)) {
-            ipv6_neighbors[nvm->key_array_index].lifetime_s = strtoul(nvm->value, NULL, 0);
+            ipv6_neighbors[nvm->key_array_index].lifetime_s = strtol(nvm->value, NULL, 0);
         } else if (!fnmatch("expiration\\[*]", nvm->key, 0)) {
             ipv6_neighbors[nvm->key_array_index].expiration.expire_ms =
                 (strtoull(nvm->value, NULL, 0) - offset_s) * 1000;
