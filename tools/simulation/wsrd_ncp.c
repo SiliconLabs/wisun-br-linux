@@ -21,6 +21,7 @@
 #include "common/ipv6/ipv6_addr.h"
 #include "common/log.h"
 #include "common/string_extra.h"
+#include "common/netinet_in_extra.h"
 #include "common/ws/ws_mode_switch.h"
 #include "tools/simulation/ncp_iface.h"
 #include "tools/simulation/ncp_socket.h"
@@ -590,6 +591,19 @@ static void ncp_ind_join_state(void)
     ind.evt.join_state.join_state = htole32(ncp_join_state(true));
     ind.evt.join_state.status = htole32(SL_STATUS_OK);
     ncp_ind(&ind);
+}
+
+// HACK: wsrd has no ARO join state, hook the tun update to catch a transition
+void __real_tun_addr_add(struct tun_ctx *tun, const struct in6_addr *addr, uint8_t prefix_len);
+void __wrap_tun_addr_add(struct tun_ctx *tun, const struct in6_addr *addr, uint8_t prefix_len)
+{
+    struct wsrd *wsrd = &g_wsrd;
+
+    __real_tun_addr_add(tun, addr, prefix_len);
+
+    if (IN6_IS_ADDR_UC_GLOBAL(addr) &&
+        wsrd->state == WSRD_STATE_ROUTING)
+        ncp_ind_join_state();
 }
 
 // HACK: wsrd has no DAO join state, hook the txalg to catch a transition
