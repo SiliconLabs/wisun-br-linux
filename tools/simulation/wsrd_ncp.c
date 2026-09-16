@@ -581,6 +581,30 @@ void __wrap_ws_mode_switch_update(const struct ws_phy_config *phy,
         ncp_ind_ms_fallback(&neigh->eui64);
 }
 
+static void ncp_ind_join_state(void)
+{
+    sl_wisun_evt_t ind = { };
+
+    ind.header.id = SL_WISUN_MSG_JOIN_STATE_IND_ID;
+    ind.header.length = htole16(sizeof(ind.header) + sizeof(ind.evt.join_state));
+    ind.evt.join_state.join_state = htole32(ncp_join_state(true));
+    ind.evt.join_state.status = htole32(SL_STATUS_OK);
+    ncp_ind(&ind);
+}
+
+// HACK: wsrd has no DAO join state, hook the txalg to catch a transition
+void __real_rfc8415_txalg_start(struct rfc8415_txalg *txalg);
+void __wrap_rfc8415_txalg_start(struct rfc8415_txalg *txalg)
+{
+    struct wsrd *wsrd = &g_wsrd;
+
+    __real_rfc8415_txalg_start(txalg);
+
+    if (txalg == &wsrd->ipv6.rpl.dao_txalg &&
+        wsrd->state == WSRD_STATE_ROUTING)
+        ncp_ind_join_state();
+}
+
 void __real_join_state_transition(struct wsrd *wsrd, enum wsrd_event event);
 void __wrap_join_state_transition(struct wsrd *wsrd, enum wsrd_event event)
 {
@@ -590,13 +614,8 @@ void __wrap_join_state_transition(struct wsrd *wsrd, enum wsrd_event event)
     prev = wsrd->state;
     __real_join_state_transition(wsrd, event);
 
-    if (prev != wsrd->state) {
-        ind.header.id = SL_WISUN_MSG_JOIN_STATE_IND_ID;
-        ind.header.length = htole16(sizeof(ind.header) + sizeof(ind.evt.join_state));
-        ind.evt.join_state.join_state = htole32(ncp_join_state(true));
-        ind.evt.join_state.status = htole32(SL_STATUS_OK);
-        ncp_ind(&ind);
-    }
+    if (prev != wsrd->state)
+        ncp_ind_join_state();
 
     if (prev != WSRD_STATE_OPERATIONAL && wsrd->state == WSRD_STATE_OPERATIONAL) {
         ind.header.id = SL_WISUN_MSG_CONNECTED_IND_ID;
