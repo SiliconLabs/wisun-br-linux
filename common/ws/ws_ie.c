@@ -662,6 +662,19 @@ bool ws_wh_sl_dc_id_read(const uint8_t *data, uint16_t length, uint8_t dc_id[SL_
     return !ie_buf.err;
 }
 
+bool ws_wh_sl_child_metrics_read(const uint8_t *data, uint16_t length,
+                                 struct sl_ws_child_metrics_ie *child_metrics)
+{
+    struct iobuf_read ie_buf;
+
+    ws_wh_find_sl_subid(data, length, SL_WHIE_CHILD_METRICS, &ie_buf);
+    if (ie_buf.err)
+        return false;
+    child_metrics->child_count     = iobuf_pop_u8(&ie_buf);
+    child_metrics->max_child_count = iobuf_pop_u8(&ie_buf);
+    return !ie_buf.err;
+}
+
 bool ws_wh_bt_read(const uint8_t *data, uint16_t length, struct ws_bt_ie *bt_ie)
 {
     struct iobuf_read ie_buf;

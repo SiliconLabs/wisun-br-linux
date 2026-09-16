@@ -14,6 +14,8 @@
 #ifndef SL_WS_H
 #define SL_WS_H
 
+#include <stdint.h>
+
 // Silicon Labs Wi-SUN Frame Types
 enum {
     SL_FT_DCS  = 0xf0,
@@ -27,8 +29,23 @@ enum {
     SL_WHIE_UTT   = 0,
     SL_WHIE_DC_ID = 1,
     SL_WHIE_LFN_SESSION = 2,
+    SL_WHIE_CHILD_METRICS = 3,
 };
 
 #define SL_DC_ID_LEN 32
+
+/*
+ * Silicon Labs Child Metrics IE
+ *
+ * child_count:
+ * - in UC DIO from a parent: actual child_count = child_count + 1
+ *   The parent removes us from the child count because we could still be
+ *   occupying a slot from EAPOL.
+ * - in MC DIO: the actual child_count is sent
+ */
+struct sl_ws_child_metrics_ie {
+    uint8_t child_count;
+    uint8_t max_child_count;
+};
 
 #endif

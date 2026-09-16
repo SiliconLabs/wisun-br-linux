@@ -284,6 +284,8 @@ bool ws_wh_wide_ies_read(struct ws_ie_list *list, const uint8_t *data, uint16_t 
 
 bool ws_wh_sl_utt_read(const uint8_t *data, uint16_t length, struct ws_utt_ie *utt_ie);
 bool ws_wh_sl_dc_id_read(const uint8_t *data, uint16_t length, uint8_t dc_id[SL_DC_ID_LEN]);
+bool ws_wh_sl_child_metrics_read(const uint8_t *data, uint16_t length,
+                                 struct sl_ws_child_metrics_ie *child_metrics);
 
 /* WS_WP_NESTED PAYLOD IE */
 void       ws_wp_nested_us_write(struct iobuf_write *buf, const struct ws_fhss_config *fhss_config);
