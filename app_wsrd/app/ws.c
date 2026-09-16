@@ -782,6 +782,9 @@ static void ws_recv_data_ffn(struct wsrd *wsrd, struct ws_ind *ind)
                            &ie_us.chan_plan, ie_us.dwell_interval);
     }
 
+    // NOTE: will be used by RPL to determine if the neighbor can be a parent
+    ws_wh_sl_child_metrics_read(ind->ie_hdr.data, ind->ie_hdr.data_size, &ind->neigh->child_metrics);
+
     ws_recv_data(wsrd, ind);
 }
 

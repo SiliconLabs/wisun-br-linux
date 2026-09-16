@@ -111,6 +111,8 @@ struct ws_neigh {
     struct ws_etx ws_etx;
     struct etsi_apc_ctx apc;
 
+    struct sl_ws_child_metrics_ie child_metrics;
+
     uint8_t edfe_mode;
     bool trusted_device: 1;                                /*!< True mean use normal group key, false for enable pairwise key */
     struct timer_entry timer;
