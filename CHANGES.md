@@ -23,6 +23,9 @@
     authenticate state.
   - `wsrd`: Fix DAO No Path transmission during disconnection procedure: it
     would previously only go out if the border router was a RPL neighbor.
+  - `wsrd`: Honor Silicon Labs Child Metrics IE when selecting RPL parents:
+    neighbors advertising a full child table are no longer considered as
+    candidates.
 
 v2.10
 -------

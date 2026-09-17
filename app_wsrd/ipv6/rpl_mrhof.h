@@ -40,6 +40,7 @@ enum rpl_cand_status {
     RPL_CAND_DISCARD_VERNO,
     RPL_CAND_DISCARD_PREF,
     RPL_CAND_DISCARD_DODAGID,
+    RPL_CAND_DISCARD_CAPACITY,
 };
 
 struct rpl_mrhof {
@@ -58,7 +59,7 @@ struct rpl_mrhof {
 
 float rpl_mrhof_etx(const struct ipv6_ctx *ipv6, const struct ipv6_neigh *nce);
 uint16_t rpl_mrhof_get_rank_limit(struct rpl_mrhof *mrhof, uint16_t max_rank_inc, uint16_t min_hop_rank_inc);
-enum rpl_cand_status rpl_cand_is_acceptable(struct ipv6_ctx *ipv6, struct ipv6_neigh *nce);
+enum rpl_cand_status rpl_cand_is_acceptable(struct ipv6_ctx *ipv6, struct ipv6_neigh *nce, bool is_parent);
 bool rpl_mrhof_has_candidates(struct ipv6_ctx *ipv6);
 void rpl_mrhof_select_parents(struct ipv6_ctx *ipv6);
 uint16_t rpl_mrhof_path_rank(const struct ipv6_ctx *ipv6,
