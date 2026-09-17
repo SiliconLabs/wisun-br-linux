@@ -468,6 +468,7 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
     struct ndp_opt_earo aro;
     struct ipv6_neigh *nce;
     struct eui64 eui64;
+    int addr_type;
 
     if (buf_len != sizeof(struct ndp_opt_earo)) {
         TRACE(TR_DROP, "drop %-9s: malformed packet", "ns(aro)");
@@ -484,7 +485,11 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
      * NS and NA messages as opposed to the Source Address field.
      */
     addr = ndp_is_earo(&aro) ? ns_target : src;
-    if (!IN6_IS_ADDR_UC_GLOBAL(addr)) {
+
+    addr_type = ndp_is_earo(&aro) ?
+                FIELD_GET(NDP_MASK_ARO_P, aro.flags) :
+                NDP_ADDR_TYPE_UNICAST;
+    if (!(addr_type == NDP_ADDR_TYPE_UNICAST && IN6_IS_ADDR_UC_GLOBAL(addr))) {
         TRACE(TR_DROP, "drop %-9s: unsupported addr=%s",
               "ns(aro)", tr_ipv6(addr->s6_addr));
         return -ENOTSUP;
