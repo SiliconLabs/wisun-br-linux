@@ -84,6 +84,57 @@ static const struct nd_opt_hdr *ndp_opt_find(const void *opts, size_t opts_len, 
     return NULL;
 }
 
+static void ipv6_earo_mc_expire(struct ipv6_neigh *neigh)
+{
+    const int64_t now_ms = time_now_ms(CLOCK_MONOTONIC);
+
+    for (int i = 0; i < neigh->earo_mc_count; i++) {
+        if (neigh->earo_mc_list[i].expire_ms > now_ms)
+            continue;
+        TRACE(TR_NEIGH_IPV6, "neigh-ipv6 aro %s expire eui64=%s",
+              tr_ipv6(neigh->earo_mc_list[i].addr.s6_addr), tr_eui64(neigh->eui64.u8));
+        memmove(&neigh->earo_mc_list[i],
+                &neigh->earo_mc_list[i + 1],
+                (neigh->earo_mc_count - i - 1) * sizeof(struct ipv6_earo_mc));
+        neigh->earo_mc_count--;
+        i--;
+    }
+}
+
+int ipv6_earo_mc_check(struct ipv6_neigh *neigh, const struct in6_addr *addr)
+{
+    ipv6_earo_mc_expire(neigh);
+    for (int i = 0; i < neigh->earo_mc_count; i++)
+        if (IN6_ARE_ADDR_EQUAL(&neigh->earo_mc_list[i].addr, addr))
+            return 0;
+    return -EADDRNOTAVAIL;
+}
+
+static void ipv6_earo_mc_set(struct ipv6_neigh *neigh,
+                             const struct in6_addr *addr,
+                             int64_t lifetime_ms)
+{
+    const int64_t now_ms = time_now_ms(CLOCK_MONOTONIC);
+    int i;
+
+    BUG_ON(!IN6_IS_ADDR_MULTICAST(addr));
+    for (i = 0; i < neigh->earo_mc_count; i++)
+        if (IN6_ARE_ADDR_EQUAL(&neigh->earo_mc_list[i].addr, addr))
+            break;
+    if (i == neigh->earo_mc_count) {
+        if (!lifetime_ms)
+            return;
+        neigh->earo_mc_count++;
+        neigh->earo_mc_list = reallocarray(neigh->earo_mc_list,
+                                           neigh->earo_mc_count,
+                                           sizeof(struct ipv6_earo_mc));
+        FATAL_ON(!neigh->earo_mc_list, 2, "%s: reallocarray: %m", __func__);
+        neigh->earo_mc_list[i].addr = *addr;
+    }
+    neigh->earo_mc_list[i].expire_ms = now_ms + lifetime_ms;
+    ipv6_earo_mc_expire(neigh);
+}
+
 void ipv6_send_na_aro(struct ipv6_ctx *ipv6,
                       const struct in6_addr *dst,
                       const struct in6_addr *target,
@@ -848,6 +899,7 @@ void ipv6_neigh_del(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh)
           tr_ipv6(neigh->gua.s6_addr), tr_eui64(neigh->eui64.u8));
     if (neigh->rpl)
         rpl_neigh_del(ipv6, neigh);
+    free(neigh->earo_mc_list);
     SLIST_REMOVE(&ipv6->neigh_cache, neigh, ipv6_neigh, link);
     free(neigh);
 }

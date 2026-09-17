@@ -50,6 +50,11 @@ enum {
     IPV6_NUD_UNREACHABLE,
 };
 
+struct ipv6_earo_mc {
+    struct in6_addr addr;
+    int64_t expire_ms;
+};
+
 /*
  *   RFC 4861 5.1 Conceptual Data Structures
  * Neighbor Cache: A set of entries about individual neighbors to which traffic
@@ -66,6 +71,8 @@ struct ipv6_neigh {
     struct eui64 eui64;  // Link-layer address (EUI-64)
     struct in6_addr gua; // Global Unicast Address (IPv6)
     struct timer_entry aro_lifetime;
+    struct ipv6_earo_mc *earo_mc_list;
+    int earo_mc_count;
 
     int  nud_state;
     int  nud_probe_count;
@@ -108,6 +115,13 @@ void ipv6_send_na_aro(struct ipv6_ctx *ipv6,
                       const struct in6_addr *dst,
                       const struct in6_addr *target,
                       const struct ndp_opt_earo *aro);
+
+/*
+ * Verify that a neighbor has subscribed to a multicast group using a NS(EARO).
+ * This function also deletes expired subscriptions. Returns 0 on success, or
+ * negative errno on failure.
+ */
+int ipv6_earo_mc_check(struct ipv6_neigh *neigh, const struct in6_addr *addr);
 
 /*
  * Neighbor Cache Refresh: send multicast NA(EARO) to request previous children
