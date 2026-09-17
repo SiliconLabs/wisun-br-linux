@@ -153,6 +153,17 @@ static void rpl_register_to_parent(struct ipv6_ctx *ipv6, struct ipv6_neigh *nce
     ipv6_nud_set_state(ipv6, nce, IPV6_NUD_PROBE);
 }
 
+static void rpl_unregister_from_parent(struct ipv6_ctx *ipv6, struct ipv6_neigh *nce)
+{
+    struct ws_neigh *ws_neigh;
+
+    ws_neigh = ws_neigh_get(ipv6->rpl.mrhof.ws_neigh_table, &nce->eui64);
+    // NOTE: allow reselection of this parent until we receive a new DIO
+    if (ws_neigh && ws_neigh->child_metrics.child_count > 0)
+        ws_neigh->child_metrics.child_count--;
+    ipv6_own_aro_unregister(ipv6, nce);
+}
+
 static bool rpl_dag_rank_increased(struct ipv6_ctx *ipv6)
 {
     struct ipv6_neigh *preferred_parent = rpl_neigh_get_parent(ipv6, RPL_PATH_CTL_PREFERRED);
@@ -920,7 +931,7 @@ static void rpl_recv_dao_ack(struct ipv6_ctx *ipv6, const uint8_t *buf, size_t b
             nce->rpl->path_ctl_acked = nce->rpl->path_ctl;
         } else if (nce->rpl->path_ctl_acked || !timer_stopped(&nce->own_aro_timer)) {
             nce->rpl->path_ctl_acked = 0;
-            ipv6_own_aro_unregister(ipv6, nce);
+            rpl_unregister_from_parent(ipv6, nce);
         }
     }
     rpl_proxy_dao_ack(ipv6, dao_ack->status);
@@ -1013,7 +1024,7 @@ void rpl_stop(struct ipv6_ctx *ipv6)
             nce->rpl->path_ctl = 0;
             nce->rpl->path_ctl_acked = 0;
             if (!timer_stopped(&nce->own_aro_timer) || nce->ns_has_aro)
-                ipv6_own_aro_unregister(ipv6, nce);
+                rpl_unregister_from_parent(ipv6, nce);
         }
     }
     trickle_stop(&ipv6->rpl.dio_trickle, &ipv6->timer_group);
