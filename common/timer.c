@@ -82,7 +82,7 @@ static void timer_schedule(void)
     int ret;
 
     timer = timer_next();
-    if (timer) {
+    if (timer && timer->expire_ms != INT64_MAX) {
         if (timer->expire_ms > 0) {
             itp.it_value.tv_sec = timer->expire_ms / 1000;
             itp.it_value.tv_nsec = (timer->expire_ms % 1000) * 1000000;
