@@ -500,7 +500,8 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
     addr_type = ndp_is_earo(&aro) ?
                 FIELD_GET(NDP_MASK_ARO_P, aro.flags) :
                 NDP_ADDR_TYPE_UNICAST;
-    if (!(addr_type == NDP_ADDR_TYPE_UNICAST && IN6_IS_ADDR_UC_GLOBAL(addr))) {
+    if (!(addr_type == NDP_ADDR_TYPE_UNICAST   && IN6_IS_ADDR_UC_GLOBAL(addr)) &&
+        !(addr_type == NDP_ADDR_TYPE_MULTICAST && IN6_IS_ADDR_MULTICAST(addr))) {
         TRACE(TR_DROP, "drop %-9s: unsupported addr=%s",
               "ns(aro)", tr_ipv6(addr->s6_addr));
         return -ENOTSUP;
@@ -514,16 +515,25 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
         return -EPERM;
     }
 
-    /*
-     *   RFC 6775 6.5.3. Updating the Neighbor Cache
-     * If the ARO did not result in a duplicate address being detected [...]
-     * the router creates (if it didn't exist) or updates (otherwise) an NCE
-     * for the IPv6 source address of the NS.
-     */
-    nce = ipv6_neigh_fetch(ipv6, addr, &eui64);
+    if (addr_type == NDP_ADDR_TYPE_UNICAST) {
+        /*
+         *   RFC 6775 6.5.3. Updating the Neighbor Cache
+         * If the ARO did not result in a duplicate address being detected [...]
+         * the router creates (if it didn't exist) or updates (otherwise) an NCE
+         * for the IPv6 source address of the NS.
+         */
+        nce = ipv6_neigh_fetch(ipv6, addr, &eui64);
+    } else {
+        nce = ipv6_neigh_get_from_eui64(ipv6, &eui64);
+        if (!nce) {
+            TRACE(TR_DROP, "drop %-9s: multicast aro w/o prior unicast aro", "ns(earo)");
+            ipv6_send_na_aro_err(ipv6, ns_target, &aro, NDP_ARO_STATUS_REMOVED);
+            return -ENOTSUP;
+        }
+    }
 
     lifetime_ms = (uint64_t)ntohs(aro.lifetime_minutes) * 60 * 1000;
-    if (ndp_is_earo(&aro)) {
+    if (ndp_is_earo(&aro) && addr_type == NDP_ADDR_TYPE_UNICAST) {
         /*
          *   Wi-SUN FAN 1.1v11 6.2.3.1.4.2 LFN Neighbor Discovery
          * The Path Lifetime field MUST be set to the lesser of:
@@ -536,11 +546,17 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
         lifetime_ms = MIN(lifetime_ms / rpl_unit_ms, 254) * rpl_unit_ms;
     }
 
-    timer_start_rel(&ipv6->timer_group, &nce->aro_lifetime, lifetime_ms);
-    TRACE(TR_NEIGH_IPV6, "neigh-ipv6 aro %s set lifetime=%umin",
-          tr_ipv6(addr->s6_addr), (int)(lifetime_ms / 1000 / 60));
-    if (ipv6->on_aro_set)
-        ipv6->on_aro_set(ipv6, nce);
+    TRACE(TR_NEIGH_IPV6, "neigh-ipv6 aro %s set lifetime=%umin eui64=%s",
+          tr_ipv6(addr->s6_addr), (int)(lifetime_ms / 1000 / 60), tr_eui64(eui64.u8));
+    if (addr_type == NDP_ADDR_TYPE_UNICAST) {
+        timer_start_rel(&ipv6->timer_group, &nce->aro_lifetime, lifetime_ms);
+        if (ipv6->on_aro_set)
+            ipv6->on_aro_set(ipv6, nce);
+    } else if (addr_type == NDP_ADDR_TYPE_MULTICAST) {
+        ipv6_earo_mc_set(nce, addr, lifetime_ms);
+        ipv6_send_na_aro(ipv6, ns_target, &aro);
+        return 0;
+    }
 
     // NOTE: Parent will be discarded during parent selection as it is a child
     if (nce->rpl && nce->rpl->path_ctl) {
