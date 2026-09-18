@@ -339,11 +339,12 @@ void ipv6_recvfrom_mac(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf, const struc
 submit:
     // Reinsert previously parsed IPv6 header.
     pktbuf_push_head(pktbuf, &hdr, sizeof(hdr));
-    if (IN6_IS_ADDR_UC_GLOBAL(&hdr.ip6_dst) &&
-        !IN6_ARE_ADDR_EQUAL(&hdr.ip6_dst, &ipv6->dhcp.iaaddr.ipv6))
-        ipv6_fwd(ipv6, pktbuf, &rpi);
-    else
+    if (IN6_IS_ADDR_MULTICAST(&hdr.ip6_dst) ||
+        (IN6_IS_ADDR_LINKLOCAL(&hdr.ip6_dst) && IN6_ARE_ADDR_EQUAL(&hdr.ip6_dst, &addr_linklocal)) ||
+        (IN6_IS_ADDR_UC_GLOBAL(&hdr.ip6_dst) && IN6_ARE_ADDR_EQUAL(&hdr.ip6_dst, &ipv6->dhcp.iaaddr.ipv6)))
         ipv6_sendto_tun(ipv6, pktbuf);
+    if (IN6_IS_ADDR_UC_GLOBAL(&hdr.ip6_dst) && !IN6_ARE_ADDR_EQUAL(&hdr.ip6_dst, &ipv6->dhcp.iaaddr.ipv6))
+        ipv6_fwd(ipv6, pktbuf, &rpi);
 }
 
 enum {
