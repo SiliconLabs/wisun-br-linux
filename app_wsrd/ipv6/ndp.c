@@ -631,8 +631,15 @@ void ipv6_recv_ns(struct ipv6_ctx *ipv6,
     TRACE(TR_ICMP, "rx-icmp %-9s src=%s", tr_ns, tr_ipv6(src->s6_addr));
 
     // RFC 4861 7.1.1. Validation of Neighbor Solicitations
-    if (!ns || ns->nd_ns_code != 0 || IN6_IS_ADDR_MULTICAST(&ns->nd_ns_target)) {
+    if (!ns || ns->nd_ns_code != 0) {
         TRACE(TR_DROP, "drop %-9s: malformed packet", tr_ns);
+        return;
+    }
+    // RFC 9685 4. Amending RFC 4861
+    if (IN6_IS_ADDR_MULTICAST(&ns->nd_ns_target) &&
+        !(aro && ndp_is_earo(aro) &&
+          FIELD_GET(NDP_MASK_ARO_P, aro->flags) == NDP_ADDR_TYPE_MULTICAST)) {
+        TRACE(TR_DROP, "drop %-9s: invalid target address", tr_ns);
         return;
     }
 
