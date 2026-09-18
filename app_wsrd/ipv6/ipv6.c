@@ -103,8 +103,7 @@ static const struct ip6_hbh *ipv6_process_hopopts(struct ipv6_ctx *ipv6,
     return hbh;
 }
 
-static void ipv6_fwd(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf,
-                     const struct rpl_rpi *rpi)
+static int ipv6_fwd_check_hlim(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf)
 {
     struct ip6_hdr *hdr;
 
@@ -123,11 +122,11 @@ static void ipv6_fwd(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf,
         TRACE(TR_DROP, "drop %-9s: hop limit exceeded", "ipv6");
         icmpv6_err_send(&ipv6->icmp_err, pktbuf_head(pktbuf), pktbuf_len(pktbuf),
                         ICMP6_TIME_EXCEEDED, ICMP6_TIME_EXCEED_TRANSIT, 0);
-        return;
+        return -ELOOP;
     }
 
     hdr->ip6_hlim--;
-    ipv6_sendto_mac(ipv6, pktbuf, rpi);
+    return 0;
 }
 
 static void ipv6_sendto_mac_earo_mc(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf)
@@ -343,8 +342,12 @@ submit:
         (IN6_IS_ADDR_LINKLOCAL(&hdr.ip6_dst) && IN6_ARE_ADDR_EQUAL(&hdr.ip6_dst, &addr_linklocal)) ||
         (IN6_IS_ADDR_UC_GLOBAL(&hdr.ip6_dst) && IN6_ARE_ADDR_EQUAL(&hdr.ip6_dst, &ipv6->dhcp.iaaddr.ipv6)))
         ipv6_sendto_tun(ipv6, pktbuf);
-    if (IN6_IS_ADDR_UC_GLOBAL(&hdr.ip6_dst) && !IN6_ARE_ADDR_EQUAL(&hdr.ip6_dst, &ipv6->dhcp.iaaddr.ipv6))
-        ipv6_fwd(ipv6, pktbuf, &rpi);
+    if (IN6_IS_ADDR_UC_GLOBAL(&hdr.ip6_dst) && !IN6_ARE_ADDR_EQUAL(&hdr.ip6_dst, &ipv6->dhcp.iaaddr.ipv6)) {
+        ret = ipv6_fwd_check_hlim(ipv6, pktbuf);
+        if (ret < 0)
+            return;
+        ipv6_sendto_mac(ipv6, pktbuf, &rpi);
+    }
 }
 
 enum {
