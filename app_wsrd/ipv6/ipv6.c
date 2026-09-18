@@ -130,6 +130,57 @@ static void ipv6_fwd(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf,
     ipv6_sendto_mac(ipv6, pktbuf, rpi);
 }
 
+static void ipv6_sendto_mac_earo_mc(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf)
+{
+    const struct ip6_hdr *hdr;
+    struct pktbuf copy = { };
+    struct ipv6_neigh *nce;
+    struct in6_addr dst;
+    bool enrolled;
+
+    BUG_ON(pktbuf_len(pktbuf) < sizeof(struct ip6_hdr));
+    hdr = (struct ip6_hdr *)pktbuf_head(pktbuf);
+    dst = hdr->ip6_dst;
+
+    /*
+     *   Wi-SUN FAN 1.1v12 6.2.3.1.8 Multicast Forwarding
+     * In the case of enrolled LFNs, the FFN parent [...] MUST forward
+     * multicast packets to the LFN either using directed frames (the LFN
+     * unicast schedule) or broadcast frames (the LFN broadcast listening
+     * schedule). The FFN’s choice of directed or broadcast frames depends
+     * upon application specific needs and is beyond the scope of this
+     * specification.
+     *
+     * NOTE: Send in unicast to each registered neighbor.
+     */
+    SLIST_FOREACH(nce, &ipv6->neigh_cache, link) {
+        enrolled = false;
+
+        if (!ipv6_earo_mc_check(nce, &dst))
+            enrolled = true;
+
+        /*
+         *   Wi-SUN FAN 1.1v12 6.2.3.1.2.2 Multicast Addresses
+         * All FAN nodes MUST recognize the link-local-scope all-nodes group
+         * (ff02::1) [RFC4291] as identifying itself.
+         */
+        if (nce && nce->tid >= 0 &&
+            IN6_ARE_ADDR_EQUAL(&dst, &ipv6_addr_all_nodes_link))
+            enrolled = true;
+
+        if (!enrolled)
+            continue;
+
+        TRACE(TR_IPV6, "tx-ipv6 src=%s dst=%s (%s enrollment)",
+              tr_ipv6(hdr->ip6_src.s6_addr), tr_ipv6(dst.s6_addr),
+              tr_eui64(nce->eui64.u8));
+
+        pktbuf_push_tail(&copy, pktbuf_head(pktbuf), pktbuf_len(pktbuf));
+        lowpan_send(ipv6, &copy, &ipv6->eui64, &nce->eui64);
+        pktbuf_free(&copy);
+    }
+}
+
 static void ipv6_sendto_tun(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf)
 {
     ssize_t ret;
@@ -514,6 +565,9 @@ void ipv6_recvfrom_tun(struct ipv6_ctx *ipv6)
     if (!ipv6_is_pkt_allowed(&pktbuf))
         goto err;
     hdr = (const struct ip6_hdr *)pktbuf_head(&pktbuf);
+
+    if (IN6_IS_ADDR_MULTICAST(&hdr->ip6_dst))
+        ipv6_sendto_mac_earo_mc(ipv6, &pktbuf);
 
     if (IN6_IS_ADDR_MULTICAST(&hdr->ip6_dst) &&
         IN6_ADDR_MC_SCOPE(&hdr->ip6_dst) > IN6_ADDR_MC_SCOPE_LINK) {
