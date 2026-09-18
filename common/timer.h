@@ -51,6 +51,9 @@
  * timers).
  */
 
+// A timer started with this value never expires, but is considered running.
+#define TIME_INFINITY INT64_MAX
+
 // Declare struct timer_list
 SLIST_HEAD(timer_list, timer_entry);
 

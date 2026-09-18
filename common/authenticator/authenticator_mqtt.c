@@ -55,7 +55,7 @@ static void auth_mqtt_recv_cb(struct mosquitto *mosq, void *obj,
             installed |= BIT(i);
             ws_gtk_clear(&auth->timer_group, &auth->gtks[i]);
             memcpy(auth->gtks[i].key, info->gtk[i], 16);
-            timer_start_abs(&auth->timer_group, &auth->gtks[i].expiration_timer, INT64_MAX);
+            timer_start_abs(&auth->timer_group, &auth->gtks[i].expiration_timer, TIME_INFINITY);
         }
     }
     if (info->gtk_index != auth->gtk_group.slot_active + 1) {

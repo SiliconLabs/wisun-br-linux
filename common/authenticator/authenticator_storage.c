@@ -89,10 +89,10 @@ static void auth_storage_load_gtks(struct auth_ctx *auth, const int64_t gtks_exp
         if (!expire_ms)
             continue;
         /*
-         * NOTE: gtk_expire_offset = 0 results in expire_ms = INT64_MAX
-         * (previously UINT64_MAX) for "infinite".
+         * NOTE: gtk_expire_offset = 0 results in expire_ms = TIME_INFINITY
+         * (previously UINT64_MAX).
          */
-        if (expire_ms != INT64_MAX && expire_ms != UINT64_MAX) {
+        if (expire_ms != TIME_INFINITY && expire_ms != UINT64_MAX) {
             if (now_ms > expire_ms - storage_offset_ms) {
                 WARN("sec: %s expired", tr_gtkname(i));
                 continue;
@@ -364,8 +364,8 @@ void auth_storage_store_keys(const struct auth_ctx *auth, bool force_write)
         fprintf(info->file, "\n");
         str_key(auth->gtks[i].key, sizeof(auth->gtks[i].key), str_buf, sizeof(str_buf));
         expire_ms = auth->gtks[i].expiration_timer.expire_ms;
-        // NOTE: gtk_expire_offset = 0 results in expire_ms = INT64_MAX for "infinite".
-        if (expire_ms != INT64_MAX)
+        // NOTE: gtk_expire_offset = 0 results in expire_ms = TIME_INFINITY
+        if (expire_ms != TIME_INFINITY)
             expire_ms += storage_offset_ms;
         if (i < WS_GTK_COUNT) {
             fprintf(info->file, "gtk[%d] = %s\n", i, str_buf);
