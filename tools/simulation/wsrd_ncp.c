@@ -37,7 +37,7 @@ static void *ncp_main(void *arg)
     cfg->storage_delete = true;
     // Provide a UART device so parse_commandline succeeds
     wsrd_main(5, (char *[]){ "wsrd", "-F", g_config_filename, "-u", "/dev/null", NULL });
-    __builtin_unreachable();
+    return NULL;
 }
 
 __attribute__((destructor))
@@ -135,6 +135,24 @@ static void ncp_join(const void *_req, const void *req_data, void *_cnf, void *c
         return;
     }
     g_has_thread = true;
+}
+
+static void ncp_disconnect(const void *_req, const void *req_data, void *_cnf, void *cnf_data)
+{
+    const sl_wisun_msg_disconnect_req_t *req = _req;
+
+    if (!g_has_thread)
+        return;
+
+    // TODO: Wrap exit() to not stop the whole simulation on SIGINT.
+    FATAL_ON(req->body.non_graceful, 2, "unsupported non-graceful disconnect");
+    pthread_kill(g_thread, req->body.non_graceful ? SIGINT : SIGTERM);
+
+    /*
+     * NOTE: to restart wsrd, the library must be unloaded and reloaded in
+     * order to properly reinitialize all contexts. The thread is joined by
+     * ncp_exit().
+     */
 }
 
 static void ncp_set_regulation(const void *_req, const void *req_data, void *_cnf, void *cnf_data)
@@ -471,7 +489,7 @@ void ns3_ncp_recv(const void *_req, const void *req_data, void *_cnf, void *cnf_
         [SL_WISUN_MSG_BIND_SOCKET_REQ_ID]                    = { ncp_sk_bind,       sizeof(sl_wisun_msg_bind_socket_req_t),                    SL_WISUN_MSG_BIND_SOCKET_CNF_ID,                    sizeof(sl_wisun_msg_bind_socket_cnf_t) },
         [SL_WISUN_MSG_SEND_ON_SOCKET_REQ_ID]                 = { ncp_sk_send,       sizeof(sl_wisun_msg_send_on_socket_req_t),                 SL_WISUN_MSG_SEND_ON_SOCKET_CNF_ID,                 sizeof(sl_wisun_msg_send_on_socket_cnf_t) },
         [SL_WISUN_MSG_RECEIVE_ON_SOCKET_REQ_ID]              = { NULL,              sizeof(sl_wisun_msg_receive_on_socket_req_t),              SL_WISUN_MSG_RECEIVE_ON_SOCKET_CNF_ID,              sizeof(sl_wisun_msg_receive_on_socket_cnf_t) },
-        [SL_WISUN_MSG_DISCONNECT_REQ_ID]                     = { NULL,              sizeof(sl_wisun_msg_disconnect_req_t),                     SL_WISUN_MSG_DISCONNECT_CNF_ID,                     sizeof(sl_wisun_msg_disconnect_cnf_t) },
+        [SL_WISUN_MSG_DISCONNECT_REQ_ID]                     = { ncp_disconnect,    sizeof(sl_wisun_msg_disconnect_req_t),                     SL_WISUN_MSG_DISCONNECT_CNF_ID,                     sizeof(sl_wisun_msg_disconnect_cnf_t) },
         [SL_WISUN_MSG_SET_TRUSTED_CERTIFICATE_REQ_ID]        = { ncp_set_ca,        sizeof(sl_wisun_msg_set_trusted_certificate_req_t),        SL_WISUN_MSG_SET_TRUSTED_CERTIFICATE_CNF_ID,        sizeof(sl_wisun_msg_set_trusted_certificate_cnf_t) },
         [SL_WISUN_MSG_SET_DEVICE_CERTIFICATE_REQ_ID]         = { ncp_set_cert,      sizeof(sl_wisun_msg_set_device_certificate_req_t),         SL_WISUN_MSG_SET_DEVICE_CERTIFICATE_CNF_ID,         sizeof(sl_wisun_msg_set_device_certificate_cnf_t) },
         [SL_WISUN_MSG_SET_DEVICE_PRIVATE_KEY_REQ_ID]         = { ncp_set_key,       sizeof(sl_wisun_msg_set_device_private_key_req_t),         SL_WISUN_MSG_SET_DEVICE_PRIVATE_KEY_CNF_ID,         sizeof(sl_wisun_msg_set_device_private_key_cnf_t) },
