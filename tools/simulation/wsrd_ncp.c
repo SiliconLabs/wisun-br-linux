@@ -392,7 +392,7 @@ static uint32_t ncp_join_state(bool substates)
     struct wsrd *wsrd = &g_wsrd;
     struct ipv6_neigh *parent;
 
-    if (!g_has_thread)
+    if (!wsrd->running)
         return SL_WISUN_JOIN_STATE_DISCONNECTED;
 
     if (substates && wsrd->state == WSRD_STATE_ROUTING) {
