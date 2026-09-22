@@ -103,8 +103,8 @@ static void rpl_transit_update_timer(struct rpl_root *root, struct rpl_target *t
         if (!memzcmp(target->transits + i, sizeof(struct rpl_transit)))
             continue;
         // NOTE: The expiration date may be negative after a reboot
-        if (expire_s > target->path_seq_tstamp_s + (time_t)target->transits[i].path_lifetime_s)
-            expire_s = target->path_seq_tstamp_s + (time_t)target->transits[i].path_lifetime_s;
+        if (expire_s > target->path_seq_tstamp_s + target->transits[i].path_lifetime_s)
+            expire_s = target->path_seq_tstamp_s + target->transits[i].path_lifetime_s;
     }
     timer_start_abs(&root->timer_group, &target->timer,
                     MAX(expire_s * 1000, (int64_t)time_now_ms(CLOCK_MONOTONIC)));

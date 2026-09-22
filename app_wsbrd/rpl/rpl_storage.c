@@ -96,8 +96,8 @@ void rpl_storage_store_target(const struct rpl_root *root, const struct rpl_targ
             continue;
         str_ipv6(target->transits[i].parent, ipv6_str);
         fprintf(nvm->file, "parent[%u] = %s\n", i, ipv6_str);
-        fprintf(nvm->file, "parent[%u].path_lifetime_s = %u\n", i,
-                target->transits[i].path_lifetime_s);
+        fprintf(nvm->file, "parent[%u].path_lifetime_s = %"PRIi64"\n", i,
+                (int64_t)target->transits[i].path_lifetime_s);
     }
     storage_close(nvm);
 }
@@ -145,7 +145,7 @@ void rpl_storage_load_target(struct rpl_root *root, const char *filename)
         } else if (!fnmatch("external", nvm->key, 0)) {
             target->external = strtoul(nvm->value, NULL, 0);
         } else if (!fnmatch("parent\\[*].path_lifetime_s", nvm->key, 0) && nvm->key_array_index < root->pcs + 1) {
-            target->transits[nvm->key_array_index].path_lifetime_s = strtoul(nvm->value, NULL, 0);
+            target->transits[nvm->key_array_index].path_lifetime_s = strtol(nvm->value, NULL, 0);
         } else if (!fnmatch("parent\\[*]", nvm->key, 0) && nvm->key_array_index < root->pcs + 1) {
             ret = inet_pton(AF_INET6, nvm->value, target->transits[nvm->key_array_index].parent);
             WARN_ON(ret != 1, "%s:%d: invalid value: %s", nvm->filename, nvm->linenr, nvm->value);

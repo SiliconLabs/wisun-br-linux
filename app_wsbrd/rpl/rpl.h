@@ -67,7 +67,7 @@
  */
 
 struct rpl_transit {
-    uint32_t path_lifetime_s;
+    time_t   path_lifetime_s;
     uint8_t  parent[16];
 };
 
