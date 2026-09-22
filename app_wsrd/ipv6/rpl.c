@@ -164,6 +164,8 @@ static bool rpl_dag_rank_increased(struct ipv6_ctx *ipv6)
            rpl_dag_rank(ntohs(preferred_parent->rpl->config.min_hop_rank_inc), ipv6->rpl.last_advertised_rank);
 }
 
+static void rpl_send_dio(struct ipv6_ctx *ipv6, struct ipv6_neigh *parent,
+                         const struct in6_addr *dst);
 static void rpl_send_dio_mc(struct trickle *tkl, struct timer_group *group);
 void rpl_update_parents(struct ipv6_ctx *ipv6)
 {
@@ -312,7 +314,8 @@ static void rpl_send(struct ipv6_ctx *ipv6, uint8_t code,
         WARN("%s: sendto %s: %m", __func__, tr_ipv6(dst->s6_addr));
 }
 
-void rpl_send_dio(struct ipv6_ctx *ipv6, struct ipv6_neigh *parent, const struct in6_addr *dst)
+static void rpl_send_dio(struct ipv6_ctx *ipv6, struct ipv6_neigh *parent,
+                         const struct in6_addr *dst)
 {
     struct iobuf_write iobuf = { };
     struct rpl_opt_prefix prefix;
@@ -358,6 +361,17 @@ void rpl_send_dio(struct ipv6_ctx *ipv6, struct ipv6_neigh *parent, const struct
 
     rpl_send(ipv6, RPL_CODE_DIO, iobuf.data, iobuf.len, dst);
     iobuf_free(&iobuf);
+}
+
+void rpl_send_dio_poison(struct ipv6_ctx *ipv6)
+{
+    struct ipv6_neigh *parent = rpl_neigh_get_parent(ipv6, RPL_PATH_CTL_PREFERRED);
+
+    BUG_ON(!parent);
+    // HACK: Temporarily disable parent to force advertised rank at 0xffff
+    parent->rpl->path_ctl = 0;
+    rpl_send_dio(ipv6, parent, &ipv6_addr_all_rpl_nodes_link);
+    parent->rpl->path_ctl = RPL_PATH_CTL_PREFERRED;
 }
 
 static void rpl_send_dio_mc(struct trickle *tkl, struct timer_group *group)
