@@ -307,6 +307,8 @@ static void join_state_disconnecting_enter(struct wsrd *wsrd)
         // Skip poisoning if called before JS 5
         if (!trickle_stopped(&wsrd->ipv6.rpl.dio_trickle))
             rpl_send_dio_poison(&wsrd->ipv6);
+        // NOTE: DAO cannot be sent once RPL is stopped, process immediately.
+        ipv6_flush_tun(&wsrd->ipv6, 100); // Arbitrary timeout
     }
     if (wsrd->last_event != WSRD_EVENT_RPL_PREF_LOST)
         timer_stop(NULL, &wsrd->pan_timeout_timer);

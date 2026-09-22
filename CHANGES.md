@@ -21,6 +21,8 @@
     period without any valid routing state.
   - `wsrd`: Fix assertion failure when transitioning from reconnect to
     authenticate state.
+  - `wsrd`: Fix DAO No Path transmission during disconnection procedure: it
+    would previously only go out if the border router was a RPL neighbor.
 
 v2.10
 -------
