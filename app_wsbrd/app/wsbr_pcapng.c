@@ -63,7 +63,7 @@ static void wsbr_pcapng_write(struct wsbr_ctxt *ctxt, const struct iobuf_write *
     if (ctxt->pcapng_type == S_IFIFO && errno == EAGAIN)
         WARN("pcapng fifo full");
     else
-        FATAL(2, "write pcapng: %m");
+        WARN("write pcapng: %m");
 }
 
 static void wsbr_pcapng_write_start(struct wsbr_ctxt *ctxt)
