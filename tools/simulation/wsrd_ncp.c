@@ -436,6 +436,22 @@ static void ncp_reset_params(const void *req, const void *req_data, void *_cnf, 
     // TODO
 }
 
+static void __ncp_sk_open(const void *req, const void *req_data, void *_cnf, void *cnf_data)
+{
+    sl_wisun_msg_open_socket_cnf_t *cnf = _cnf;
+    struct wsrd *wsrd = &g_wsrd;
+    int ret;
+
+    ncp_sk_open(req, req_data, cnf, cnf_data);
+    if (cnf->body.socket_id < 0)
+        return;
+
+    ret = setsockopt(cnf->body.socket_id, SOL_SOCKET, SO_BINDTODEVICE,
+                     wsrd->ipv6.tun.ifname, IF_NAMESIZE);
+    FATAL_ON(ret < 0, 2, "%s: setsockopt SO_BINDTODEVICE %s: %m",
+             __func__, wsrd->ipv6.tun.ifname);
+}
+
 void ns3_ncp_recv(const void *_req, const void *req_data, void *_cnf, void *cnf_data)
 {
     static const struct {
@@ -446,7 +462,7 @@ void ns3_ncp_recv(const void *_req, const void *req_data, void *_cnf, void *cnf_
     } table[] = {
         [SL_WISUN_MSG_SET_NETWORK_SIZE_REQ_ID]               = { ncp_set_netsize,   sizeof(sl_wisun_msg_set_network_size_req_t),               SL_WISUN_MSG_SET_NETWORK_SIZE_CNF_ID,               sizeof(sl_wisun_msg_set_network_size_cnf_t) },
         [SL_WISUN_MSG_GET_IP_ADDRESS_REQ_ID]                 = { ncp_get_ip_addr,   sizeof(sl_wisun_msg_get_ip_address_req_t),                 SL_WISUN_MSG_GET_IP_ADDRESS_CNF_ID,                 sizeof(sl_wisun_msg_get_ip_address_cnf_t) },
-        [SL_WISUN_MSG_OPEN_SOCKET_REQ_ID]                    = { ncp_sk_open,       sizeof(sl_wisun_msg_open_socket_req_t),                    SL_WISUN_MSG_OPEN_SOCKET_CNF_ID,                    sizeof(sl_wisun_msg_open_socket_cnf_t) },
+        [SL_WISUN_MSG_OPEN_SOCKET_REQ_ID]                    = { __ncp_sk_open,     sizeof(sl_wisun_msg_open_socket_req_t),                    SL_WISUN_MSG_OPEN_SOCKET_CNF_ID,                    sizeof(sl_wisun_msg_open_socket_cnf_t) },
         [SL_WISUN_MSG_CLOSE_SOCKET_REQ_ID]                   = { ncp_sk_close,      sizeof(sl_wisun_msg_close_socket_req_t),                   SL_WISUN_MSG_CLOSE_SOCKET_CNF_ID,                   sizeof(sl_wisun_msg_close_socket_cnf_t) },
         [SL_WISUN_MSG_SENDTO_ON_SOCKET_REQ_ID]               = { ncp_sk_sendto,     sizeof(sl_wisun_msg_sendto_on_socket_req_t),               SL_WISUN_MSG_SENDTO_ON_SOCKET_CNF_ID,               sizeof(sl_wisun_msg_sendto_on_socket_cnf_t) },
         [SL_WISUN_MSG_LISTEN_ON_SOCKET_REQ_ID]               = { NULL,              sizeof(sl_wisun_msg_listen_on_socket_req_t),               SL_WISUN_MSG_LISTEN_ON_SOCKET_CNF_ID,               sizeof(sl_wisun_msg_listen_on_socket_cnf_t) },
