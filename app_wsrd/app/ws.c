@@ -733,22 +733,26 @@ static void ws_recv_pcs(struct wsrd *wsrd, struct ws_ind *ind)
     trickle_inconsistent(&wsrd->pc_tkl, NULL);
 }
 
-static void ws_recv_data(struct wsrd *wsrd, struct ws_ind *ind)
+static int ws_validate_data(struct wsrd *wsrd, struct ws_ind *ind)
 {
-    struct mpx_ie ie_mpx;
-
     if (wsrd->ws.pan_id == 0xffff) {
         TRACE(TR_DROP, "drop %s: PAN ID not yet configured", "15.4");
-        return;
+        return -EAGAIN;
     }
     if (eui64_is_bc(&ind->hdr.dst) && ind->hdr.pan_id != wsrd->ws.pan_id) {
         TRACE(TR_DROP, "drop %s: PAN ID mismatch", "15.4");
-        return;
+        return -EDOM;
     }
     if (!ind->hdr.key_index) {
         TRACE(TR_DROP, "drop %s: unsecured frame", "15.4");
-        return;
+        return -ENOKEY;
     }
+    return 0;
+}
+
+static void ws_recv_data(struct wsrd *wsrd, struct ws_ind *ind)
+{
+    struct mpx_ie ie_mpx;
 
     ws_wp_nested_pom_read(ind->ie_wp.data, ind->ie_wp.data_size,
                           &ind->neigh->pom_ie);
@@ -769,6 +773,8 @@ static void ws_recv_data_ffn(struct wsrd *wsrd, struct ws_ind *ind)
 {
     struct ws_us_ie ie_us;
 
+    if (ws_validate_data(wsrd, ind) < 0)
+        return;
     if (ws_wp_nested_us_read(ind->ie_wp.data, ind->ie_wp.data_size, &ie_us)) {
         if (!ws_ie_validate_us(&wsrd->ws.fhss, &ind->ie_wp, &ie_us))
             return;
@@ -781,6 +787,8 @@ static void ws_recv_data_ffn(struct wsrd *wsrd, struct ws_ind *ind)
 
 static void ws_recv_data_lfn(struct wsrd *wsrd, struct ws_ind *ind)
 {
+    if (ws_validate_data(wsrd, ind) < 0)
+        return;
     if (!ws_process_lus(wsrd, ind))
         return;
 
