@@ -415,7 +415,7 @@ static void ncp_get_rpl_info(const void *req, const void *req_data, void *_cnf, 
 
     info = &cnf->body.rpl_info;
     rank = rpl_mrhof_rank(&wsrd->ipv6);
-    info->dodag_rank             = htole16(rpl_dag_rank(parent->rpl->config.min_hop_rank_inc, rank));
+    info->dodag_rank             = htole16(rpl_dag_rank(ntohs(parent->rpl->config.min_hop_rank_inc), rank));
     info->min_hop_rank_increase  = htole16(be16toh(parent->rpl->config.min_hop_rank_inc));
     info->dag_max_rank_increase  = htole16(be16toh(parent->rpl->config.max_rank_inc));
     info->lifetime_unit          = htole16(be16toh(parent->rpl->config.lifetime_unit_s));
