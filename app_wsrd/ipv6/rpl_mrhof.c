@@ -431,23 +431,6 @@ void rpl_mrhof_select_parents(struct ipv6_ctx *ipv6)
         rank_limit = RPL_RANK_INFINITE;
 
     for (int i = 0; i < ARRAY_SIZE(rpl_path_ctl_table); i++) {
-        if (!(rpl_path_ctl_table[i] & RPL_PATH_CTL_PREFERRED)) {
-            BUG_ON(!parents_cur[0]);
-            rank_limit = rpl_mrhof_get_rank_limit(mrhof, ntohs(parents_cur[0]->rpl->config.max_rank_inc),
-                                                  ntohs(parents_cur[0]->rpl->config.min_hop_rank_inc));
-            /*
-             * NOTE: If we have no rank limit, set it to our DagRank + 1 through
-             * our preferred parent.
-             */
-            if (rank_limit == RPL_RANK_INFINITE) {
-                rank_limit = rpl_dag_rank(ntohs(parents_cur[0]->rpl->config.min_hop_rank_inc),
-                                          rpl_mrhof_path_rank(ipv6, parents_cur[0]));
-                rank_limit = (rank_limit + 1) * ntohs(parents_cur[0]->rpl->config.min_hop_rank_inc) - 1;
-                if (rank_limit >= UINT16_MAX)
-                    rank_limit = RPL_RANK_INFINITE;
-            }
-        }
-
         /*
          * NOTE: MRHOF hysteresis is applied on all parents to prevent swapping
          * too often.
@@ -479,6 +462,23 @@ void rpl_mrhof_select_parents(struct ipv6_ctx *ipv6)
         if (ipv6->rpl.dodag_verno == -1) {
             ipv6->rpl.dodag_verno = parents_cur[i]->rpl->dio.dodag_verno;
             TRACE(TR_RPL, "rpl: set dodag-verno=%u", ipv6->rpl.dodag_verno);
+        }
+
+        if (rpl_path_ctl_table[i] == RPL_PATH_CTL_PREFERRED) {
+            BUG_ON(!parents_cur[0]);
+            rank_limit = rpl_mrhof_get_rank_limit(mrhof, ntohs(parents_cur[0]->rpl->config.max_rank_inc),
+                                                  ntohs(parents_cur[0]->rpl->config.min_hop_rank_inc));
+            /*
+             * NOTE: If we have no rank limit, set it to our DagRank + 1 through
+             * our preferred parent.
+             */
+            if (rank_limit == RPL_RANK_INFINITE) {
+                rank_limit = rpl_dag_rank(ntohs(parents_cur[0]->rpl->config.min_hop_rank_inc),
+                                          rpl_mrhof_path_rank(ipv6, parents_cur[0]));
+                rank_limit = (rank_limit + 1) * ntohs(parents_cur[0]->rpl->config.min_hop_rank_inc) - 1;
+                if (rank_limit >= UINT16_MAX)
+                    rank_limit = RPL_RANK_INFINITE;
+            }
         }
     }
     /*
