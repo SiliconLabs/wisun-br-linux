@@ -65,6 +65,16 @@ bool rpl_can_update_parent(struct ipv6_ctx *ipv6)
            !trickle_stopped(&ipv6->rpl.dio_trickle);
 }
 
+static void rpl_neigh_on_deny_timer_timeout(struct timer_group *group, struct timer_entry *timer)
+{
+    struct rpl_neigh *rpl = container_of(timer, struct rpl_neigh, deny_timer);
+    struct ipv6_ctx *ipv6 = container_of(group, struct ipv6_ctx, timer_group);
+    struct ipv6_neigh *nce = SLIST_FIND(nce, &ipv6->neigh_cache, link, nce->rpl == rpl);
+
+    BUG_ON(!nce);
+    ipv6_nud_set_state(ipv6, nce, IPV6_NUD_PROBE);
+}
+
 void rpl_neigh_deny(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh)
 {
     BUG_ON(!neigh->rpl);
@@ -98,6 +108,7 @@ static void rpl_neigh_add(struct ipv6_ctx *ipv6, struct ipv6_neigh *nce,
 {
     BUG_ON(nce->rpl);
     nce->rpl = zalloc(sizeof(struct rpl_neigh));
+    nce->rpl->deny_timer.callback = rpl_neigh_on_deny_timer_timeout;
     nce->rpl->dio    = *dio;
     nce->rpl->config = *config;
     TRACE(TR_RPL, "rpl: neigh add %s", tr_ipv6(nce->gua.s6_addr));
