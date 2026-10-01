@@ -427,7 +427,7 @@ static int rpl_mrhof_check_parent_loss(struct ipv6_ctx *ipv6)
 // RFC 6719 3.2.2. Parent Selection Algorithm
 void rpl_mrhof_select_parents(struct ipv6_ctx *ipv6)
 {
-    struct ipv6_neigh *parents_cur[RPL_PARENTS_MAX] = { };
+    struct ipv6_neigh *parents_prev[RPL_PARENTS_MAX] = { };
     struct rpl_mrhof *mrhof = &ipv6->rpl.mrhof;
     int dtsn_best = ipv6->rpl.dtsn;
     struct ipv6_neigh *parent_new;
@@ -436,20 +436,20 @@ void rpl_mrhof_select_parents(struct ipv6_ctx *ipv6)
     bool parent_lost;
 
     rpl_cand_update(ipv6);
-    rpl_get_parents(ipv6, parents_cur);
+    rpl_get_parents(ipv6, parents_prev);
 
     // NOTE: do not move this below the path_ctl clearing, see rpl_cand_is_acceptable.
     parent_lost = rpl_mrhof_check_parent_loss(ipv6) < 0;
 
-    for (int i = 0; i < ARRAY_SIZE(parents_cur); i++) {
+    for (int i = 0; i < ARRAY_SIZE(parents_prev); i++) {
         // Reset all path controls to allow re-selection
-        if (parents_cur[i])
-            parents_cur[i]->rpl->path_ctl = 0;
+        if (parents_prev[i])
+            parents_prev[i]->rpl->path_ctl = 0;
     }
 
-    if (parents_cur[0])
-        rank_limit = rpl_mrhof_get_rank_limit(mrhof, ntohs(parents_cur[0]->rpl->config.max_rank_inc),
-                                              ntohs(parents_cur[0]->rpl->config.min_hop_rank_inc));
+    if (parents_prev[0])
+        rank_limit = rpl_mrhof_get_rank_limit(mrhof, ntohs(parents_prev[0]->rpl->config.max_rank_inc),
+                                              ntohs(parents_prev[0]->rpl->config.min_hop_rank_inc));
     else
         rank_limit = RPL_RANK_INFINITE;
 
@@ -459,14 +459,14 @@ void rpl_mrhof_select_parents(struct ipv6_ctx *ipv6)
          * too often.
          */
         cur_min_path_cost = mrhof->max_path_cost;
-        if (parents_cur[i] && timer_stopped(&parents_cur[i]->rpl->deny_timer) && !parents_cur[i]->rpl->path_ctl)
-            cur_min_path_cost = rpl_mrhof_path_cost(ipv6, parents_cur[i]);
+        if (parents_prev[i] && timer_stopped(&parents_prev[i]->rpl->deny_timer) && !parents_prev[i]->rpl->path_ctl)
+            cur_min_path_cost = rpl_mrhof_path_cost(ipv6, parents_prev[i]);
 
         TRACE(TR_RPL, "rpl: selecting %s parent cur=%s dodag-verno=%d min-path-cost=%.0f max-link-metric=%.0f rank-limit=%u",
-              tr_path_ctl(rpl_path_ctl_table[i]), parents_cur[i] ? tr_ipv6(parents_cur[i]->gua.s6_addr) : "none",
+              tr_path_ctl(rpl_path_ctl_table[i]), parents_prev[i] ? tr_ipv6(parents_prev[i]->gua.s6_addr) : "none",
               ipv6->rpl.dodag_verno, cur_min_path_cost, ipv6->rpl.mrhof.max_link_metric, rank_limit);
 
-        parent_new = rpl_mrhof_select_best_candidate(ipv6, parents_cur[i], parents_cur,
+        parent_new = rpl_mrhof_select_best_candidate(ipv6, parents_prev[i], parents_prev,
                                                       cur_min_path_cost, rank_limit);
         if (!parent_new && !parent_lost &&
             rpl_path_ctl_table[i] == RPL_PATH_CTL_PREFERRED &&
@@ -475,7 +475,7 @@ void rpl_mrhof_select_parents(struct ipv6_ctx *ipv6)
             rank_limit = RPL_RANK_INFINITE;
             TRACE(TR_RPL, "rpl: no %s parent selected, retry with rank-limit=%u",
                   tr_path_ctl(rpl_path_ctl_table[i]), rank_limit);
-            parent_new = rpl_mrhof_select_best_candidate(ipv6, parents_cur[i], parents_cur,
+            parent_new = rpl_mrhof_select_best_candidate(ipv6, parents_prev[i], parents_prev,
                                                           cur_min_path_cost, rank_limit);
         }
         if (!parent_new)
