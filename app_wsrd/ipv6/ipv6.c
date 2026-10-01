@@ -423,15 +423,18 @@ static int ipv6_nxthop(struct ipv6_ctx *ipv6,
      *   RFC 6550 9. Downward Routes
      * A node may send a P2P packet destined to a one-hop neighbor directly to
      * that node.
-     * NOTE: Prevent this behavior for non-child neighbors with bad metrics.
+     * NOTE: Prevent this behavior for non-child neighbors with bad metrics and
+     * denied parents.
      */
     if (nce) {
         etx = rpl_mrhof_etx(ipv6, nce);
-        if (ipv6_neigh_is_child(nce) || etx <= ipv6->rpl.mrhof.max_link_metric || isnan(etx)) {
+        if (ipv6_neigh_is_child(nce) ||
+            ((!nce->rpl || timer_stopped(&nce->rpl->deny_timer)) &&
+             (isnan(etx) || etx <= ipv6->rpl.mrhof.max_link_metric))) {
             *nxthop = &nce->gua;
             return IPV6_NXTHOP_NCE;
         }
-        TRACE(TR_IPV6, "ipv6: use pref parent instead of direct link with bad etx");
+        TRACE(TR_IPV6, "ipv6: use pref parent instead of direct link");
     }
 
     // Default to preferred RPL parent.
