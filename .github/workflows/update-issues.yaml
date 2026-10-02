@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: LicenseRef-MSLA
+# SPDX-Copyright-Text: (c) 2026 Silicon Laboratories Inc. (www.silabs.com)
+name: Update Issues
+on:
+  push:
+    branches: [master]
+jobs:
+  update-issues:
+    runs-on: silabs-internal
+    if: github.repository_owner == 'SiliconLabsInternal'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 100
+      - name: Transition JIRA issues from Resolved to Available
+        env:
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_TOKEN: ${{ secrets.JIRA_TOKEN }}
+        run: |
+          issues=$(curl -sSf -X POST \
+                        -u "$JIRA_EMAIL:$JIRA_TOKEN" \
+                        -H 'Content-Type: application/json' \
+                        https://siliconlabs.atlassian.net/rest/api/3/search/jql \
+                        -d '{"jql": "project = WI-SUN AND type in (Bug, Carryover) AND status = Resolved AND component in (wsbrd, wsrd)",
+                             "fields": ["key"]}' | \
+                   jq -r '.issues[].key')
+          echo 'Issues in Resolved state: [' $issues ']'
+          for issue in $issues; do
+            if [ -z "$(git log --oneline -E --grep=$issue'([^0-9]|$)')" ]; then
+              continue
+            fi
+            echo "Transition $issue to Available"
+            transitionId=$(curl -sSf -u "$JIRA_EMAIL:$JIRA_TOKEN" \
+                                https://siliconlabs.atlassian.net/rest/api/3/issue/$issue/transitions | \
+                           jq -r '.transitions[] | select(.to.name == "Available").id')
+            curl -sSf -X POST \
+                 -u "$JIRA_EMAIL:$JIRA_TOKEN" \
+                 -H 'Content-Type: application/json' \
+                 https://siliconlabs.atlassian.net/rest/api/3/issue/$issue/transitions \
+                 -d "{\"transition\": {\"id\": $transitionId}}"
+          done
