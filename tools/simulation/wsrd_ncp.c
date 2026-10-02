@@ -381,6 +381,11 @@ static void ncp_get_ip_addr(const void *_req, const void *req_data, void *_cnf, 
         if (parent)
             cnf->body.address = parent->gua;
         break;
+    case SL_WISUN_IP_ADDRESS_TYPE_SECONDARY_PARENT:
+        parent = rpl_neigh_get_parent(&wsrd->ipv6, RPL_PATH_CTL_SECONDARY);
+        if (parent)
+            cnf->body.address = parent->gua;
+        break;
     }
 
     if (!memzcmp(cnf->body.address.s6_addr, 16))
