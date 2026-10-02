@@ -14,6 +14,7 @@
 #include <ns3/sl-wisun-linux.h>
 #include <sl_wisun_msg_api.h>
 #include <sl_wisun_version.h>
+#include <debug/sli_traces_events_list.h>
 #include <endian.h>
 #include <pthread.h>
 
@@ -675,5 +676,23 @@ void __wrap_join_state_transition(struct wsrd *wsrd, enum wsrd_event event)
         ind.header.length = htole16(sizeof(ind.header) + sizeof(ind.evt.disconnected));
         ind.evt.disconnected.status = htole32(SL_STATUS_OK);
         ncp_ind(&ind);
+    }
+}
+
+void __real_timer_start_rel(struct timer_group *group, struct timer_entry *timer,
+                            int64_t offset_ms);
+void __wrap_timer_start_rel(struct timer_group *group, struct timer_entry *timer,
+                            int64_t offset_ms)
+{
+    struct wsrd *wsrd = &g_wsrd;
+    struct ipv6_neigh *nce;
+
+    __real_timer_start_rel(group, timer, offset_ms);
+
+    SLIST_FOREACH(nce, &wsrd->ipv6.neigh_cache, link) {
+        if (!nce->rpl || &nce->rpl->deny_timer != timer)
+            continue;
+        ncp_log_stack_event(SLI_LOG_BLACKLIST_PARENT, nce->eui64.u8, sizeof(nce->eui64.u8));
+        break;
     }
 }

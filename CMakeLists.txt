@@ -804,6 +804,7 @@ if(COMPILE_DEVTOOLS)
                 -Wl,--wrap=rfc8415_txalg_start
                 -Wl,--wrap=dbus_emit_change
                 -Wl,--wrap=ws_mode_switch_update
+                -Wl,--wrap=timer_start_rel
             )
             install(TARGETS wsrd-ns3 LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
         endif()
