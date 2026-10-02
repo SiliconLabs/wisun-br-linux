@@ -173,6 +173,15 @@ static void ncp_set_txpow(const void *_req, const void *req_data, void *cnf, voi
     wsrd->config.rcp.tx_power_dbm = req->body.tx_power;
 }
 
+static void ncp_set_chan_mask(const void *_req, const void *req_data, void *cnf, void *cnf_data)
+{
+    const sl_wisun_msg_set_channel_mask_req_t *req = _req;
+    struct wsrd *wsrd = &g_wsrd;
+
+    memcpy(wsrd->config.ws_allowed_channels, req->body.channel_mask.mask,
+           sizeof(wsrd->config.ws_allowed_channels));
+}
+
 static void ncp_set_txpow_ddbm(const void *_req, const void *req_data, void *_cnf, void *cnf_data)
 {
     const sl_wisun_msg_set_tx_power_ddbm_req_t *req = _req;
@@ -497,7 +506,7 @@ void ns3_ncp_recv(const void *_req, const void *req_data, void *_cnf, void *cnf_
         [SL_WISUN_MSG_GET_STATISTICS_REQ_ID]                 = { NULL,              sizeof(sl_wisun_msg_get_statistics_req_t),                 SL_WISUN_MSG_GET_STATISTICS_CNF_ID,                 sizeof(sl_wisun_msg_get_statistics_cnf_t) },
         [SL_WISUN_MSG_SET_SOCKET_OPTION_REQ_ID]              = { ncp_sk_setopt,     sizeof(sl_wisun_msg_set_socket_option_req_t),              SL_WISUN_MSG_SET_SOCKET_OPTION_CNF_ID,              sizeof(sl_wisun_msg_set_socket_option_cnf_t) },
         [SL_WISUN_MSG_SET_TX_POWER_REQ_ID]                   = { ncp_set_txpow,     sizeof(sl_wisun_msg_set_tx_power_req_t),                   SL_WISUN_MSG_SET_TX_POWER_CNF_ID,                   sizeof(sl_wisun_msg_set_tx_power_cnf_t) },
-        [SL_WISUN_MSG_SET_CHANNEL_MASK_REQ_ID]               = { NULL,              sizeof(sl_wisun_msg_set_channel_mask_req_t),               SL_WISUN_MSG_SET_CHANNEL_MASK_CNF_ID,               sizeof(sl_wisun_msg_set_channel_mask_cnf_t) },
+        [SL_WISUN_MSG_SET_CHANNEL_MASK_REQ_ID]               = { ncp_set_chan_mask, sizeof(sl_wisun_msg_set_channel_mask_req_t),               SL_WISUN_MSG_SET_CHANNEL_MASK_CNF_ID,               sizeof(sl_wisun_msg_set_channel_mask_cnf_t) },
         [SL_WISUN_MSG_ALLOW_MAC_ADDRESS_REQ_ID]              = { NULL,              sizeof(sl_wisun_msg_allow_mac_address_req_t),              SL_WISUN_MSG_ALLOW_MAC_ADDRESS_CNF_ID,              sizeof(sl_wisun_msg_allow_mac_address_cnf_t) },
         [SL_WISUN_MSG_DENY_MAC_ADDRESS_REQ_ID]               = { NULL,              sizeof(sl_wisun_msg_deny_mac_address_req_t),               SL_WISUN_MSG_DENY_MAC_ADDRESS_CNF_ID,               sizeof(sl_wisun_msg_deny_mac_address_cnf_t) },
         [SL_WISUN_MSG_GET_SOCKET_OPTION_REQ_ID]              = { NULL,              sizeof(sl_wisun_msg_get_socket_option_req_t),              SL_WISUN_MSG_GET_SOCKET_OPTION_CNF_ID,              sizeof(sl_wisun_msg_get_socket_option_cnf_t) },
