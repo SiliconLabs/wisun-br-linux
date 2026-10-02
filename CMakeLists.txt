@@ -86,8 +86,9 @@ endif()
 if(ns3_FOUND AND COMPILE_DEVTOOLS)
     message(STATUS "Checking for simulation dependencies")
     slt_find_pkg(${CMAKE_CURRENT_LIST_DIR}/tools/simulation/conan.slconf wisun)
+    slt_find_pkg(${CMAKE_CURRENT_LIST_DIR}/tools/simulation/conan.slconf wisun_internal)
     slt_find_pkg(${CMAKE_CURRENT_LIST_DIR}/tools/simulation/conan.slconf platform_core)
-    if(wisun_FOUND AND platform_core_FOUND)
+    if(wisun_FOUND AND wisun_internal_FOUND AND platform_core_FOUND)
         message(STATUS "Checking for simulation dependencies - Success")
     else()
         message(STATUS "Checking for simulation dependencies - Missing")
@@ -783,6 +784,7 @@ if(COMPILE_DEVTOOLS)
                 ${NS3_INCLUDE_DIRECTORIES}
                 ${platform_core_DIR}/platform/common/inc
                 ${wisun_DIR}/stack/inc
+                ${wisun_internal_DIR}/stack/debug
             )
             target_link_libraries(wsrd-ns3 libwsrd)
             target_link_libraries(wsrd-ns3 Threads::Threads)

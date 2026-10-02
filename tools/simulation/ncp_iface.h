@@ -29,4 +29,7 @@ void ncp_ind(const sl_wisun_evt_t *ind);
 void ncp_ind_sk_data(int fd, const void *buf, size_t buf_len,
                      const struct sockaddr_in6 *sin6);
 
+// Forward a stack event to the simulation event logger.
+void ncp_log_stack_event(uint32_t event_id, const void *data, size_t data_len);
+
 #endif

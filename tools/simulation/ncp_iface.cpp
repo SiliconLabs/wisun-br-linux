@@ -21,8 +21,14 @@ extern "C" {
 #include "ncp_iface.h"
 }
 
+ns3::Callback<void, uint32_t, uint32_t, const void *> g_ncp_log_stack_event_cb;
 ns3::Callback<void, const void *, const void *, void *, void *> g_ncp_req_cb;
 ns3::Callback<void, const void *> g_ncp_ind_cb;
+
+struct stack_event {
+    uint32_t event_id;
+    uint8_t data[];
+};
 
 void ncp_req(const void *req, const void *req_data, void *cnf, void *cnf_data)
 {
@@ -69,4 +75,26 @@ void ncp_ind_sk_data(int fd, const void *buf, size_t buf_len, const struct socka
     memcpy(ind->evt.socket_data.data, buf, buf_len);
     ns3::Simulator::ScheduleWithContext(g_simulation_id, ns3::Seconds(0),
                                         __ncp_ind, ind);
+}
+
+static void __ncp_log_stack_event(struct stack_event *evt)
+{
+    if (!g_ncp_log_stack_event_cb.IsNull())
+        g_ncp_log_stack_event_cb(evt->event_id, g_simulation_id, evt->data);
+    free(evt);
+}
+
+void ncp_log_stack_event(uint32_t event_id, const void *data, size_t data_len)
+{
+    struct stack_event *evt;
+
+    if (g_ncp_log_stack_event_cb.IsNull())
+        return;
+
+    evt = (struct stack_event *)xalloc(sizeof(struct stack_event) + data_len);
+    evt->event_id = event_id;
+    memcpy(evt->data, data, data_len);
+
+    ns3::Simulator::ScheduleWithContext(g_simulation_id, ns3::Seconds(0),
+                                        __ncp_log_stack_event, evt);
 }

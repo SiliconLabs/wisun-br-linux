@@ -1,4 +1,5 @@
 [requires]
 wisun/[>=2.10, include_prerelease]@silabs
+wisun_internal/[>=2.10, include_prerelease]@silabs
 [generators]
 SLConf
