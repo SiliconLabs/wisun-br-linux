@@ -473,7 +473,9 @@ static void rpl_proxy_dao_ack(struct ipv6_ctx *ipv6,
         earo.lifetime_minutes = htons(timer_duration_ms(&nce->aro_lifetime) / 1000 / 60);
         earo.eui64 = nce->eui64.be64;
         ipv6_send_na_aro(ipv6, &nce->gua, &earo);
-        nce->na_earo_pending = false;
+
+        if (dao_ack && !(dao_ack->status & RPL_MASK_STATUS_U))
+            nce->na_earo_pending = false;
     }
 }
 
@@ -485,12 +487,14 @@ static void rpl_dao_txalg_failure(struct rfc8415_txalg *txalg)
     BUG_ON(!parent);
 
     TRACE(TR_RPL, "rpl: dao-ack failure");
-    /*
-     * TODO: Handle DAO failure with LFN children: try to reconnect and send
-     * NA(EARO) with R bit on success. Keep LFN children alive in the meantime.
-     */
-    //rpl_proxy_dao_ack(ipv6, NULL);
     rpl_neigh_deny(ipv6, parent);
+
+    /*
+     * Handle DAO failure with LFN children: register LFNs locally and try
+     * to register to the BR again through another parent.
+     */
+    if (rpl_neigh_get_parent(ipv6, RPL_PATH_CTL_PREFERRED))
+        rpl_proxy_dao_ack(ipv6, NULL);
 }
 
 static void rpl_send_dao(struct ipv6_ctx *ipv6, uint8_t path_lifetime)
