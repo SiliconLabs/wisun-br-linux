@@ -510,7 +510,7 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
 
     parent = rpl_neigh_get_parent(ipv6, RPL_PATH_CTL_PREFERRED);
     if (!parent || !rpl_has_acked_parent(ipv6)) {
-        ipv6_send_na_aro_err(ipv6, ns_target, &aro, NDP_ARO_STATUS_REMOVED);
+        ipv6_send_na_aro_err(ipv6, ns_target, &aro, NDP_ARO_STATUS_NOMEM);
         return -EPERM;
     }
 
@@ -548,7 +548,7 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
         rpl_update_parents(ipv6);
         if (!rpl_neigh_get_parent(ipv6, RPL_PATH_CTL_PREFERRED)) {
             WARN("no more preferred parent, discard child");
-            ipv6_send_na_aro_err(ipv6, ns_target, &aro, NDP_ARO_STATUS_REMOVED);
+            ipv6_send_na_aro_err(ipv6, ns_target, &aro, NDP_ARO_STATUS_NOMEM);
             timer_stop(&ipv6->timer_group, &nce->aro_lifetime);
             return -EPERM;
         }
