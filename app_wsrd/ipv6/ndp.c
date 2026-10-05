@@ -166,6 +166,19 @@ void ipv6_send_na_aro(struct ipv6_ctx *ipv6,
     pktbuf_free(&pktbuf);
 }
 
+static void ipv6_send_na_aro_err(struct ipv6_ctx *ipv6,
+                                 const struct in6_addr *target,
+                                 const struct ndp_opt_earo *ns_aro,
+                                 uint8_t status)
+{
+    struct ndp_opt_earo na_aro;
+
+    na_aro = *ns_aro;
+    na_aro.lifetime_minutes = htons(0);
+    na_aro.status = status;
+    ipv6_send_na_aro(ipv6, target, &na_aro);
+}
+
 static int ipv6_send_ns_aro(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh, uint16_t lifetime_minutes)
 {
     struct in6_addr dst = ipv6_prefix_linklocal;
@@ -497,9 +510,7 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
 
     parent = rpl_neigh_get_parent(ipv6, RPL_PATH_CTL_PREFERRED);
     if (!parent || !rpl_has_acked_parent(ipv6)) {
-        aro.status = NDP_ARO_STATUS_REMOVED;
-        aro.lifetime_minutes = htons(0),
-        ipv6_send_na_aro(ipv6, ns_target, &aro);
+        ipv6_send_na_aro_err(ipv6, ns_target, &aro, NDP_ARO_STATUS_REMOVED);
         return -EPERM;
     }
 
@@ -537,9 +548,7 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
         rpl_update_parents(ipv6);
         if (!rpl_neigh_get_parent(ipv6, RPL_PATH_CTL_PREFERRED)) {
             WARN("no more preferred parent, discard child");
-            aro.status = NDP_ARO_STATUS_REMOVED;
-            aro.lifetime_minutes = htons(0),
-            ipv6_send_na_aro(ipv6, ns_target, &aro);
+            ipv6_send_na_aro_err(ipv6, ns_target, &aro, NDP_ARO_STATUS_REMOVED);
             timer_stop(&ipv6->timer_group, &nce->aro_lifetime);
             return -EPERM;
         }
