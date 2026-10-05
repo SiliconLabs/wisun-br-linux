@@ -112,7 +112,6 @@ void ipv6_recv_ns(struct ipv6_ctx *ipv6,
                   const struct in6_addr *src);
 void ipv6_recv_na(struct ipv6_ctx *ipv6, const void *buf, size_t buf_len, const struct in6_addr *src);
 void ipv6_send_na_aro(struct ipv6_ctx *ipv6,
-                      const struct in6_addr *dst,
                       const struct in6_addr *target,
                       const struct ndp_opt_earo *aro);
 

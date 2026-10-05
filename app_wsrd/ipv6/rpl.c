@@ -436,7 +436,6 @@ void rpl_stop_dis(struct ipv6_ctx *ipv6)
 
 static void rpl_proxy_dao_ack(struct ipv6_ctx *ipv6, uint8_t status)
 {
-    struct in6_addr addr_linklocal = ipv6_prefix_linklocal;
     struct ndp_opt_earo earo = { };
     struct ipv6_neigh *nce;
 
@@ -460,11 +459,10 @@ static void rpl_proxy_dao_ack(struct ipv6_ctx *ipv6, uint8_t status)
         if (nce->tid < 0 || !nce->na_earo_pending)
             continue;
 
-        ipv6_addr_conv_iid_eui64(addr_linklocal.s6_addr + 8, nce->eui64.u8);
         earo.tid = nce->tid;
         earo.lifetime_minutes = htons(timer_duration_ms(&nce->aro_lifetime) / 1000 / 60);
         earo.eui64 = nce->eui64.be64;
-        ipv6_send_na_aro(ipv6, &addr_linklocal, &nce->gua, &earo);
+        ipv6_send_na_aro(ipv6, &nce->gua, &earo);
         nce->na_earo_pending = false;
     }
 }

@@ -136,17 +136,16 @@ static void ipv6_earo_mc_set(struct ipv6_neigh *neigh,
 }
 
 void ipv6_send_na_aro(struct ipv6_ctx *ipv6,
-                      const struct in6_addr *dst,
                       const struct in6_addr *target,
                       const struct ndp_opt_earo *aro)
 {
     struct in6_addr src = ipv6_prefix_linklocal;
+    struct in6_addr dst = ipv6_prefix_linklocal;
     struct nd_neighbor_advert *na;
     struct pktbuf pktbuf = { };
 
-    BUG_ON(!IN6_IS_ADDR_LINKLOCAL(dst));
-
     ipv6_addr_conv_iid_eui64(src.s6_addr + 8, ipv6->eui64.u8);
+    ipv6_addr_conv_iid_eui64(dst.s6_addr + 8, (const uint8_t *)&aro->eui64);
 
     na = pktbuf_push_tail(&pktbuf, NULL, sizeof(struct nd_neighbor_advert));
     na->nd_na_type = ND_NEIGHBOR_ADVERT;
@@ -156,13 +155,13 @@ void ipv6_send_na_aro(struct ipv6_ctx *ipv6,
     ndp_opt_push(&pktbuf, NDP_OPT_ARO, aro, sizeof(struct ndp_opt_earo));
 
     na = (struct nd_neighbor_advert *)pktbuf_head(&pktbuf);
-    na->nd_na_cksum = ipv6_cksum(&src, dst, IPPROTO_ICMPV6,
+    na->nd_na_cksum = ipv6_cksum(&src, &dst, IPPROTO_ICMPV6,
                                  pktbuf_head(&pktbuf), pktbuf_len(&pktbuf));
 
     TRACE(TR_ICMP, "tx-icmp %-9s dst=%s status=%u",
           ndp_is_earo(aro) ? "na(earo)" : "na(aro)",
-          tr_ipv6(dst->s6_addr), aro->status);
-    ipv6_push_hdr(&pktbuf, IPPROTO_ICMPV6, 255, &src, dst);
+          tr_ipv6(dst.s6_addr), aro->status);
+    ipv6_push_hdr(&pktbuf, IPPROTO_ICMPV6, 255, &src, &dst);
     ipv6_sendto_mac(ipv6, &pktbuf, NULL);
     pktbuf_free(&pktbuf);
 }
@@ -461,7 +460,6 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
                             const struct in6_addr *src,
                             const struct in6_addr *ns_target)
 {
-    struct in6_addr src_linklocal = ipv6_prefix_linklocal;
     uint64_t lifetime_ms, rpl_unit_ms;
     const struct in6_addr *addr;
     struct ipv6_neigh *parent;
@@ -499,10 +497,9 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
 
     parent = rpl_neigh_get_parent(ipv6, RPL_PATH_CTL_PREFERRED);
     if (!parent || !rpl_has_acked_parent(ipv6)) {
-        ipv6_addr_conv_iid_eui64(src_linklocal.s6_addr + 8, eui64.u8);
         aro.status = NDP_ARO_STATUS_REMOVED;
         aro.lifetime_minutes = htons(0),
-        ipv6_send_na_aro(ipv6, &src_linklocal, ns_target, &aro);
+        ipv6_send_na_aro(ipv6, ns_target, &aro);
         return -EPERM;
     }
 
@@ -540,10 +537,9 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
         rpl_update_parents(ipv6);
         if (!rpl_neigh_get_parent(ipv6, RPL_PATH_CTL_PREFERRED)) {
             WARN("no more preferred parent, discard child");
-            ipv6_addr_conv_iid_eui64(src_linklocal.s6_addr + 8, eui64.u8);
             aro.status = NDP_ARO_STATUS_REMOVED;
             aro.lifetime_minutes = htons(0),
-            ipv6_send_na_aro(ipv6, &src_linklocal, ns_target, &aro);
+            ipv6_send_na_aro(ipv6, ns_target, &aro);
             timer_stop(&ipv6->timer_group, &nce->aro_lifetime);
             return -EPERM;
         }
