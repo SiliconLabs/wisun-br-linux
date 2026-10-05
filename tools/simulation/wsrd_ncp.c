@@ -585,13 +585,13 @@ void ns3_ncp_recv(const void *_req, const void *req_data, void *_cnf, void *cnf_
     table[req->id].func(req, req_data, cnf, cnf_data);
 }
 
-static void ncp_ind_primary_parent_changed(void)
+static void ncp_ind_network_update(sl_wisun_network_update_flags_t flag)
 {
     sl_wisun_evt_t ind = { };
 
     ind.header.id = SL_WISUN_MSG_NETWORK_UPDATE_IND_ID;
     ind.header.length = htole16(sizeof(ind.header) + sizeof(ind.evt.network_update));
-    ind.evt.network_update.flags = htole32(1 << SL_WISUN_NETWORK_UPDATE_FLAGS_PRIMARY_PARENT);
+    ind.evt.network_update.flags = htole32(1 << flag);
     ind.evt.network_update.status = htole32(SL_STATUS_OK);
     ncp_ind(&ind);
 }
@@ -600,7 +600,9 @@ void __real_dbus_emit_change(const char *property_name);
 void __wrap_dbus_emit_change(const char *property_name)
 {
     if (!strcmp(property_name, "PrimaryParent"))
-        ncp_ind_primary_parent_changed();
+        ncp_ind_network_update(SL_WISUN_NETWORK_UPDATE_FLAGS_PRIMARY_PARENT);
+    if (!strcmp(property_name, "SecondaryParent"))
+        ncp_ind_network_update(SL_WISUN_NETWORK_UPDATE_FLAGS_SECONDARY_PARENT);
 }
 
 static void ncp_ind_ms_fallback(const struct eui64 *eui64)
