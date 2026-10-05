@@ -360,9 +360,10 @@ void ws_llc_mac_confirm_cb(struct net_if *net_if, const mcps_data_cnf_t *data,
             }
         }
 
-        ws_mode_switch_update(&base->net_if->ws_info.phy_config, ws_neigh,
-                              msg->rate_list, data->hif.tx_retries + 1,
-                              data->hif.status == HIF_STATUS_SUCCESS);
+        if (msg->rate_list[0].tx_attempts)
+            ws_mode_switch_update(&base->net_if->ws_info.phy_config, ws_neigh,
+                                  msg->rate_list, data->hif.tx_retries + 1,
+                                  data->hif.status == HIF_STATUS_SUCCESS);
     }
 
     tx_confirm_duration = time_now_s(CLOCK_MONOTONIC) - msg->tx_time;

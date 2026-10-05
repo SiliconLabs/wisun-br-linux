@@ -565,9 +565,10 @@ void ws_if_recv_cnf(struct rcp *rcp, const struct rcp_tx_cnf *hif_cnf)
     if (cnf.neigh) {
         ws_etx_update(&ws->neigh_table.ws_etx_ctx, &cnf.neigh->ws_etx,
                       cnf.hif->tx_retries + 1, cnf.hif->status == HIF_STATUS_SUCCESS);
-        ws_mode_switch_update(&ws->phy, cnf.neigh, cnf.frame_ctx.rates,
-                              cnf.hif->tx_retries + 1,
-                              cnf.hif->status == HIF_STATUS_SUCCESS);
+        if (cnf.frame_ctx.rates[0].tx_attempts)
+            ws_mode_switch_update(&ws->phy, cnf.neigh, cnf.frame_ctx.rates,
+                                  cnf.hif->tx_retries + 1,
+                                  cnf.hif->status == HIF_STATUS_SUCCESS);
     }
 
     /*
