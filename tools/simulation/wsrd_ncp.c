@@ -16,6 +16,8 @@
 #include <sl_wisun_version.h>
 #include <debug/sli_traces_events_list.h>
 #include <endian.h>
+#include <limits.h>
+#include <math.h>
 #include <pthread.h>
 
 #include "app_wsrd/app/wsrd.h"
@@ -432,6 +434,71 @@ static void ncp_get_join_state(const void *req, const void *req_data, void *_cnf
     cnf->body.join_state = htole32(ncp_join_state(false));
 }
 
+static void ncp_get_neigh_info(const void *_req, const void *req_data, void *_cnf, void *cnf_data)
+{
+    const sl_wisun_msg_get_neighbor_info_req_t *req = _req;
+    sl_wisun_msg_get_neighbor_info_cnf_t *cnf = _cnf;
+    sl_wisun_neighbor_info_t *info;
+    struct wsrd *wsrd = &g_wsrd;
+    struct ipv6_neigh *nce;
+    struct ws_neigh *neigh;
+    struct eui64 eui64;
+
+    info = &cnf->body.neighbor_info;
+    memset(info, 0, sizeof(*info));
+    info->rpl_rank = 0xffff;
+    info->etx      = 0xffff;
+    info->rsl_out  = 0xff;
+    info->rsl_in   = 0xff;
+
+    memcpy(&eui64, req->body.neighbor_mac_address.address, sizeof(struct eui64));
+    neigh = ws_neigh_get(&wsrd->ws.neigh_table, &eui64);
+    nce = ipv6_neigh_get_from_eui64(&wsrd->ipv6, &eui64);
+    if (!neigh || !nce) {
+        cnf->body.status = htole32(SL_STATUS_NOT_FOUND);
+        return;
+    }
+
+    if (nce->rpl && nce->rpl->path_ctl == RPL_PATH_CTL_PREFERRED) {
+        info->type = htole32(SL_WISUN_NEIGHBOR_TYPE_PRIMARY_PARENT);
+        info->lifetime = htole32(timer_remaining_ms(&neigh->timer) / 1000);
+    } else if (nce->rpl && nce->rpl->path_ctl == RPL_PATH_CTL_SECONDARY) {
+        info->type = htole32(SL_WISUN_NEIGHBOR_TYPE_SECONDARY_PARENT);
+        info->lifetime = htole32(timer_remaining_ms(&neigh->timer) / 1000);
+    } else if (ipv6_neigh_is_child(nce)) {
+        info->type = htole32(SL_WISUN_NEIGHBOR_TYPE_CHILD);
+        info->lifetime = htole32(timer_remaining_ms(&nce->aro_lifetime) / 1000);
+    } else {
+        cnf->body.status = htole32(SL_STATUS_INVALID_TYPE);
+        return;
+    }
+
+    info->global_address = nce->gua;
+    info->link_local_address = ipv6_prefix_linklocal;
+    ipv6_addr_conv_iid_eui64(info->link_local_address.s6_addr + 8, eui64.u8);
+
+    if (nce->rpl && !ipv6_neigh_is_child(nce))
+        info->rpl_rank = htole16(rpl_dag_rank(ntohs(nce->rpl->config.min_hop_rank_inc),
+                                              ntohs(nce->rpl->dio.rank)));
+    if (!isnan(neigh->ws_etx.etx))
+        info->etx = htole16((uint16_t)neigh->ws_etx.etx);
+
+    info->routing_cost = htole16(neigh->ie_pan.routing_cost);
+    info->pan_size     = htole16(neigh->ie_pan.pan_size);
+
+    if (!isnan(neigh->rsl_out_dbm))
+        info->rsl_out = neigh->rsl_out_dbm + WS_RSL_NORMALIZE_OFFSET;
+    if (!isnan(neigh->rsl_in_dbm_unsecured))
+        info->rsl_in = neigh->rsl_in_dbm_unsecured + WS_RSL_NORMALIZE_OFFSET;
+    if (neigh->rx_power_dbm_unsecured != INT_MAX)
+        info->rssi = neigh->rx_power_dbm_unsecured;
+
+    info->is_lfn = neigh->node_role == WS_NR_ROLE_LFN;
+    info->phy_mode_id_count = neigh->pom_ie.phy_op_mode_number;
+    memcpy(info->phy_mode_ids, neigh->pom_ie.phy_op_mode_id, info->phy_mode_id_count);
+    info->is_mdr_command_capable = neigh->pom_ie.mdr_command_capable;
+}
+
 static void ncp_get_rpl_info(const void *req, const void *req_data, void *_cnf, void *cnf_data)
 {
     sl_wisun_msg_get_rpl_info_cnf_t *cnf = _cnf;
@@ -522,7 +589,7 @@ void ns3_ncp_recv(const void *_req, const void *req_data, void *_cnf, void *cnf_
         [SL_WISUN_MSG_RESET_STATISTICS_REQ_ID]               = { NULL,              sizeof(sl_wisun_msg_reset_statistics_req_t),               SL_WISUN_MSG_RESET_STATISTICS_CNF_ID,               sizeof(sl_wisun_msg_reset_statistics_cnf_t) },
         [SL_WISUN_MSG_GET_NEIGHBOR_COUNT_REQ_ID]             = { NULL,              sizeof(sl_wisun_msg_get_neighbor_count_req_t),             SL_WISUN_MSG_GET_NEIGHBOR_COUNT_CNF_ID,             sizeof(sl_wisun_msg_get_neighbor_count_cnf_t) },
         [SL_WISUN_MSG_GET_NEIGHBORS_REQ_ID]                  = { NULL,              sizeof(sl_wisun_msg_get_neighbors_req_t),                  SL_WISUN_MSG_GET_NEIGHBORS_CNF_ID,                  sizeof(sl_wisun_msg_get_neighbors_cnf_t) },
-        [SL_WISUN_MSG_GET_NEIGHBOR_INFO_REQ_ID]              = { NULL,              sizeof(sl_wisun_msg_get_neighbor_info_req_t),              SL_WISUN_MSG_GET_NEIGHBOR_INFO_CNF_ID,              sizeof(sl_wisun_msg_get_neighbor_info_cnf_t) },
+        [SL_WISUN_MSG_GET_NEIGHBOR_INFO_REQ_ID]              = { ncp_get_neigh_info, sizeof(sl_wisun_msg_get_neighbor_info_req_t),             SL_WISUN_MSG_GET_NEIGHBOR_INFO_CNF_ID,              sizeof(sl_wisun_msg_get_neighbor_info_cnf_t) },
         [SL_WISUN_MSG_SET_UNICAST_SETTINGS_REQ_ID]           = { NULL,              sizeof(sl_wisun_msg_set_unicast_settings_req_t),           SL_WISUN_MSG_SET_UNICAST_SETTINGS_CNF_ID,           sizeof(sl_wisun_msg_set_unicast_settings_cnf_t) },
         [SL_WISUN_MSG_SET_TRACE_LEVEL_REQ_ID]                = { NULL,              sizeof(sl_wisun_msg_set_trace_level_req_t),                SL_WISUN_MSG_SET_TRACE_LEVEL_CNF_ID,                sizeof(sl_wisun_msg_set_trace_level_cnf_t) },
         [SL_WISUN_MSG_SET_TRACE_FILTER_REQ_ID]               = { NULL,              sizeof(sl_wisun_msg_set_trace_filter_req_t),               SL_WISUN_MSG_SET_TRACE_FILTER_CNF_ID,               sizeof(sl_wisun_msg_set_trace_filter_cnf_t) },
