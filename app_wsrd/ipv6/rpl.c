@@ -628,6 +628,12 @@ void rpl_send_dao_no_path(struct ipv6_ctx *ipv6)
     timer_stop(&ipv6->timer_group, &ipv6->rpl.dao_refresh_timer);
 }
 
+void rpl_proxy_dao_no_path(struct ipv6_ctx *ipv6)
+{
+    // NOTE: Include all NCE with TID and ARO lifetime 0 (usually one).
+    rpl_send_dao(ipv6, RPL_DAO_NO_PATH | RPL_DAO_INCLUDE_PROXY);
+}
+
 void rpl_dao_txalg_send(struct rfc8415_txalg *txalg)
 {
     struct ipv6_ctx *ipv6 = container_of(txalg, struct ipv6_ctx, rpl.dao_txalg);

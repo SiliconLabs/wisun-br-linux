@@ -113,6 +113,7 @@ void rpl_start_dis(struct ipv6_ctx *ipv6);
 void rpl_stop_dis(struct ipv6_ctx *ipv6);
 void rpl_send_dis(struct ipv6_ctx *ipv6, const struct in6_addr *dst);
 void rpl_send_dao_no_path(struct ipv6_ctx *ipv6);
+void rpl_proxy_dao_no_path(struct ipv6_ctx *ipv6);
 void rpl_start_dao(struct ipv6_ctx *ipv6);
 
 void rpl_neigh_del(struct ipv6_ctx *ipv6, struct ipv6_neigh *nce);
