@@ -1,5 +1,3 @@
-  - Increment MPL Sequence after reboot: previously the value of the last
-    packet was reused, causing the first packet to be dropped as a duplicate.
   - Fix short time window to refuse duplicate frames: packets could
     occasionally be received twice by applications.
   - Only consider unicast frames for de-duplication: receipt of a broadcast
@@ -21,20 +19,29 @@
     child LFN.
   - `wsbrd`: Fix DAO parsing with unsupported RPL options: a RPL Target
     Descriptor option could cause the parser to ignore following options.
-  - `wsbrd`: Fix not inserting POM-IE with single PhyModeId in PA frames.
   - `wsbrd`: `allowed_channels` is no longer applied to broadcast when not in
     single channel mode.
   - `wsrd`: Leave operational state when current parents become unreachable:
     previously new parents may be immediately selected, causing a transition
     period without any valid routing state.
-  - `wsrd`: Fix DAO No Path transmission during disconnection procedure: it
-    would previously only go out if the border router was a RPL neighbor.
   - `wsrd`: Honor Silicon Labs Child Metrics IE when selecting RPL parents:
     neighbors advertising a full child table are no longer considered as
     candidates.
   - `silabs-ws-dc`: Retry failed link maintenance Neighbor Solicitations
     before closing the connection: a single transmission failure no longer
     drops the link.
+
+v2.10.3
+-------
+  - Increment MPL Sequence after reboot: previously the value of the last
+    packet was reused, causing the first packet to be dropped as a duplicate.
+  - `wsbrd`: Fix miscomputation of RPL target expiration date when loading data
+    from disk after a reboot.
+  - `wsbrd`: Fix mode switch configuration with long RCP radio configuration
+    list.
+  - `wsbrd`: Fix not inserting POM-IE with single PhyModeId in PA frames.
+  - `wsrd`: Fix DAO No Path transmission during disconnection procedure: it
+    would previously only go out if the border router was a RPL neighbor.
 
 v2.10.2
 -------
