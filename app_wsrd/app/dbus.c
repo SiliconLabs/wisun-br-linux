@@ -174,6 +174,16 @@ static int dbus_get_primary_parent(sd_bus *bus, const char *path, const char *in
     return 0;
 }
 
+// Experimental property, will be removed in the future.
+// FIXME: drop once the 'Nodes' property is available.
+static int dbus_get_secondary_parent(sd_bus *bus, const char *path, const char *interface,
+                                     const char *property, sd_bus_message *reply,
+                                     void *userdata, sd_bus_error *ret_error)
+{
+    dbus_get_parent(userdata, reply, RPL_PATH_CTL_SECONDARY);
+    return 0;
+}
+
 static int __dbus_get_gaks(struct wsrd *wsrd, sd_bus_message *reply,
                            int offset, int count)
 {
@@ -256,6 +266,7 @@ const struct sd_bus_vtable wsrd_dbus_vtable[] = {
     SD_BUS_PROPERTY("Lgaks",         "aay", dbus_get_lgaks,          0,                                     SD_BUS_VTABLE_PROPERTY_EMITS_CHANGE),
     SD_BUS_PROPERTY("PanVersion",    "i",   NULL,                    offsetof(struct wsrd, ws.pan_version), SD_BUS_VTABLE_PROPERTY_EMITS_CHANGE),
     SD_BUS_PROPERTY("PrimaryParent", "ay",  dbus_get_primary_parent, offsetof(struct wsrd, ipv6),           SD_BUS_VTABLE_PROPERTY_EMITS_CHANGE),
+    SD_BUS_PROPERTY("SecondaryParent", "ay", dbus_get_secondary_parent, offsetof(struct wsrd, ipv6),        SD_BUS_VTABLE_PROPERTY_EMITS_CHANGE),
     SD_BUS_PROPERTY("JoinState",     "u",   dbus_get_join_state,     offsetof(struct wsrd, state),          SD_BUS_VTABLE_PROPERTY_EMITS_CHANGE),
     SD_BUS_PROPERTY("DodagId",       "ay",  dbus_get_dodag_id,       offsetof(struct wsrd, ipv6),           0),
     SD_BUS_VTABLE_END,

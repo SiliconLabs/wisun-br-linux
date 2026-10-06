@@ -229,6 +229,8 @@ void rpl_update_parents(struct ipv6_ctx *ipv6)
             }
         }
     }
+    if (parents_cur[1] != parents_new[1])
+        dbus_emit_change("SecondaryParent");
 
     timer_stop(&ipv6->timer_group, &ipv6->rpl.dao_refresh_timer);
     rfc8415_txalg_stop(&ipv6->rpl.dao_txalg);
