@@ -518,7 +518,6 @@ static void rpl_dao_txalg_failure(struct rfc8415_txalg *txalg)
 static void rpl_send_dao(struct ipv6_ctx *ipv6, uint8_t path_lifetime)
 {
     struct ipv6_neigh *parents[RPL_PARENTS_MAX] = { };
-    const struct rpl_opt_config *config;
     struct iobuf_write iobuf = { };
     struct rpl_opt_transit transit;
     struct rpl_opt_target target;
@@ -529,7 +528,6 @@ static void rpl_send_dao(struct ipv6_ctx *ipv6, uint8_t path_lifetime)
 
     rpl_get_parents(ipv6, parents);
     BUG_ON(!parents[0]);
-    config = &parents[0]->rpl->config;
     // Prevent GCC warning -Waddress-of-packed-member
     dodag_id = parents[0]->rpl->dio.dodag_id;
 
@@ -588,13 +586,6 @@ static void rpl_send_dao(struct ipv6_ctx *ipv6, uint8_t path_lifetime)
     }
 
     rpl_send(ipv6, RPL_CODE_DAO, iobuf.data, iobuf.len, &dodag_id);
-
-    // Note: 90% of the lifetime is arbitrary
-    if (path_lifetime)
-        timer_start_rel(&ipv6->timer_group, &ipv6->rpl.dao_refresh_timer,
-                        (uint64_t)path_lifetime * be16toh(config->lifetime_unit_s) * 90 / 100 * 1000);
-    else
-        timer_stop(&ipv6->timer_group, &ipv6->rpl.dao_refresh_timer);
     iobuf_free(&iobuf);
 }
 
@@ -611,15 +602,22 @@ void rpl_send_dao_no_path(struct ipv6_ctx *ipv6)
 {
     rpl_path_seq_update(ipv6);
     rpl_send_dao(ipv6, 0);
+    timer_stop(&ipv6->timer_group, &ipv6->rpl.dao_refresh_timer);
 }
 
 void rpl_dao_txalg_send(struct rfc8415_txalg *txalg)
 {
     struct ipv6_ctx *ipv6 = container_of(txalg, struct ipv6_ctx, rpl.dao_txalg);
     struct ipv6_neigh *parent = rpl_neigh_get_parent(ipv6, RPL_PATH_CTL_PREFERRED);
+    uint64_t rpl_unit_ms;
 
     BUG_ON(!parent);
     rpl_send_dao(ipv6, parent->rpl->config.lifetime_default);
+
+    rpl_unit_ms = ntohs(parent->rpl->config.lifetime_unit_s) * 1000;
+    // NOTE: 90% of the lifetime is arbitrary
+    timer_start_rel(&ipv6->timer_group, &ipv6->rpl.dao_refresh_timer,
+                    parent->rpl->config.lifetime_default * rpl_unit_ms * 90 / 100);
 }
 
 void rpl_start_dao(struct ipv6_ctx *ipv6)
