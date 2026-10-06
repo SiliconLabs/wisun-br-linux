@@ -153,20 +153,24 @@ static int dbus_get_dodag_id(sd_bus *bus, const char *path, const char *interfac
     return 0;
 }
 
+static void dbus_get_parent(struct ipv6_ctx *ipv6, sd_bus_message *reply, uint8_t path_ctl)
+{
+    struct ipv6_neigh *parent;
+
+    parent = rpl_neigh_get_parent(ipv6, path_ctl);
+    if (!parent)
+        sd_bus_message_append_array(reply, 'y', in6addr_any.s6_addr, sizeof(in6addr_any.s6_addr));
+    else
+        sd_bus_message_append_array(reply, 'y', parent->gua.s6_addr, sizeof(parent->gua.s6_addr));
+}
+
 // Experimental property, will be removed in the future.
 // FIXME: drop once the 'Nodes' property is available.
 static int dbus_get_primary_parent(sd_bus *bus, const char *path, const char *interface,
                                    const char *property, sd_bus_message *reply,
                                    void *userdata, sd_bus_error *ret_error)
 {
-    struct ipv6_ctx *ipv6 = userdata;
-    struct ipv6_neigh *parent;
-
-    parent = rpl_neigh_get_parent(ipv6, RPL_PATH_CTL_PREFERRED);
-    if (!parent)
-        sd_bus_message_append_array(reply, 'y', in6addr_any.s6_addr, sizeof(in6addr_any.s6_addr));
-    else
-        sd_bus_message_append_array(reply, 'y', parent->gua.s6_addr, sizeof(parent->gua.s6_addr));
+    dbus_get_parent(userdata, reply, RPL_PATH_CTL_PREFERRED);
     return 0;
 }
 
