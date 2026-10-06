@@ -515,7 +515,17 @@ static void rpl_dao_txalg_failure(struct rfc8415_txalg *txalg)
         rpl_proxy_dao_ack(ipv6, NULL);
 }
 
-static void rpl_send_dao(struct ipv6_ctx *ipv6, uint8_t path_lifetime)
+/*
+ * Configure the content of a DAO:
+ *           SELF + PROXY : Register parents and pending LFN children
+ * NO_PATH + SELF + PROXY : Unregister all parents and all LFN children
+ * NO_PATH +        PROXY : Unregister LFN children with lifetime 0 (usually 1)
+ */
+#define RPL_DAO_NO_PATH       0x01
+#define RPL_DAO_INCLUDE_SELF  0x02
+#define RPL_DAO_INCLUDE_PROXY 0x04
+
+static void rpl_send_dao(struct ipv6_ctx *ipv6, int flags)
 {
     struct ipv6_neigh *parents[RPL_PARENTS_MAX] = { };
     struct iobuf_write iobuf = { };
@@ -525,6 +535,7 @@ static void rpl_send_dao(struct ipv6_ctx *ipv6, uint8_t path_lifetime)
     struct ipv6_neigh *nce;
     uint64_t rpl_unit_ms;
     struct rpl_dao dao;
+    bool unreg_all;
 
     rpl_get_parents(ipv6, parents);
     BUG_ON(!parents[0]);
@@ -535,54 +546,66 @@ static void rpl_send_dao(struct ipv6_ctx *ipv6, uint8_t path_lifetime)
     memset(&dao, 0, sizeof(dao));
     dao.instance_id = parents[0]->rpl->dio.instance_id;
     // The K flag MUST be set to 1.
-    if (path_lifetime)
+    if (!(flags & RPL_DAO_NO_PATH))
         dao.flags |= RPL_MASK_DAO_K;
     dao.dao_seq = ipv6->rpl.path_seq;
     ipv6->rpl.path_seq_last_tx = ipv6->rpl.path_seq;
     iobuf_push_data(&iobuf, &dao, sizeof(dao));
 
-    // A RPL Target option MUST be included and populated for each GUA/ULA to
-    // be advertised to the DODAG root.
-    memset(&target, 0, sizeof(target));
-    target.prefix_len = 128;
-    target.prefix     = ipv6->dhcp.iaaddr.ipv6;
-    rpl_opt_push(&iobuf, RPL_OPT_TARGET, &target, sizeof(target));
-
-    // A Transit Information Option MUST be included for each member of the
-    // parent set, populated with the parent's GUA/ULA. The Path Control field
-    // MUST be populated to correctly rank the priority of each Transit
-    // Information Option (i.e., the preferred parent is indicated as the
-    // single member of PC1, the first alternate parent set as the single
-    // member of PC2, etc.).
-    for (int i = 0; i < ARRAY_SIZE(parents); i++) {
-        if (!parents[i])
-            break;
-        memset(&transit, 0, sizeof(transit));
-        transit.path_ctl      = parents[i]->rpl->path_ctl;
-        transit.path_seq      = ipv6->rpl.path_seq;
-        transit.path_lifetime = path_lifetime;
-        transit.parent_addr   = parents[i]->gua;
-        rpl_opt_push(&iobuf, RPL_OPT_TRANSIT, &transit, sizeof(transit));
-    }
-
-    // Wi-SUN FAN 1.1 6.2.3.1.4.2 LFN Neighbor Discovery
-    rpl_unit_ms = ntohs(parents[0]->rpl->config.lifetime_unit_s) * 1000;
-    SLIST_FOREACH(nce, &ipv6->neigh_cache, link) {
-        if (nce->tid < 0 || !nce->na_earo_pending)
-            continue;
-
+    if (flags & RPL_DAO_INCLUDE_SELF) {
+        /*
+         * A RPL Target option MUST be included and populated for each GUA/ULA
+         * to be advertised to the DODAG root.
+         */
         memset(&target, 0, sizeof(target));
         target.prefix_len = 128;
-        target.prefix     = nce->gua;
+        target.prefix     = ipv6->dhcp.iaaddr.ipv6;
         rpl_opt_push(&iobuf, RPL_OPT_TARGET, &target, sizeof(target));
 
-        memset(&transit, 0, sizeof(transit));
-        transit.flags         = RPL_MASK_OPT_TRANSIT_E;
-        transit.path_ctl      = RPL_PATH_CTL_PREFERRED;
-        transit.path_seq      = nce->tid;
-        transit.path_lifetime = timer_duration_ms(&nce->aro_lifetime) / rpl_unit_ms;
-        transit.parent_addr   = ipv6->dhcp.iaaddr.ipv6;
-        rpl_opt_push(&iobuf, RPL_OPT_TRANSIT, &transit, sizeof(transit));
+        /*
+         * A Transit Information Option MUST be included for each member of the
+         * parent set, populated with the parent's GUA/ULA. The Path Control
+         * field MUST be populated to correctly rank the priority of each
+         * Transit Information Option.
+         */
+        for (int i = 0; i < ARRAY_SIZE(parents); i++) {
+            if (!parents[i])
+                break;
+            memset(&transit, 0, sizeof(transit));
+            transit.path_ctl      = parents[i]->rpl->path_ctl;
+            transit.path_seq      = ipv6->rpl.path_seq;
+            transit.path_lifetime = flags & RPL_DAO_NO_PATH ? 0 :
+                                    parents[0]->rpl->config.lifetime_default;
+            transit.parent_addr   = parents[i]->gua;
+            rpl_opt_push(&iobuf, RPL_OPT_TRANSIT, &transit, sizeof(transit));
+        }
+    }
+
+    if (flags & RPL_DAO_INCLUDE_PROXY) {
+        unreg_all = (flags & RPL_DAO_NO_PATH) && (flags & RPL_DAO_INCLUDE_SELF);
+        // Wi-SUN FAN 1.1 6.2.3.1.4.2 LFN Neighbor Discovery
+        rpl_unit_ms = ntohs(parents[0]->rpl->config.lifetime_unit_s) * 1000;
+        SLIST_FOREACH(nce, &ipv6->neigh_cache, link) {
+            if (nce->tid < 0)
+                continue;
+
+            if (( (flags & RPL_DAO_NO_PATH) && timer_duration_ms(&nce->aro_lifetime) && !unreg_all) ||
+                (!(flags & RPL_DAO_NO_PATH) && !nce->na_earo_pending))
+                continue;
+
+            memset(&target, 0, sizeof(target));
+            target.prefix_len = 128;
+            target.prefix     = nce->gua;
+            rpl_opt_push(&iobuf, RPL_OPT_TARGET, &target, sizeof(target));
+
+            memset(&transit, 0, sizeof(transit));
+            transit.flags         = RPL_MASK_OPT_TRANSIT_E;
+            transit.path_ctl      = RPL_PATH_CTL_PREFERRED;
+            transit.path_seq      = nce->tid;
+            transit.path_lifetime = unreg_all ? 0 : timer_duration_ms(&nce->aro_lifetime) / rpl_unit_ms;
+            transit.parent_addr   = ipv6->dhcp.iaaddr.ipv6;
+            rpl_opt_push(&iobuf, RPL_OPT_TRANSIT, &transit, sizeof(transit));
+        }
     }
 
     rpl_send(ipv6, RPL_CODE_DAO, iobuf.data, iobuf.len, &dodag_id);
@@ -601,7 +624,7 @@ static void rpl_path_seq_update(struct ipv6_ctx *ipv6)
 void rpl_send_dao_no_path(struct ipv6_ctx *ipv6)
 {
     rpl_path_seq_update(ipv6);
-    rpl_send_dao(ipv6, 0);
+    rpl_send_dao(ipv6, RPL_DAO_NO_PATH | RPL_DAO_INCLUDE_SELF | RPL_DAO_INCLUDE_PROXY);
     timer_stop(&ipv6->timer_group, &ipv6->rpl.dao_refresh_timer);
 }
 
@@ -612,7 +635,7 @@ void rpl_dao_txalg_send(struct rfc8415_txalg *txalg)
     uint64_t rpl_unit_ms;
 
     BUG_ON(!parent);
-    rpl_send_dao(ipv6, parent->rpl->config.lifetime_default);
+    rpl_send_dao(ipv6, RPL_DAO_INCLUDE_SELF | RPL_DAO_INCLUDE_PROXY);
 
     rpl_unit_ms = ntohs(parent->rpl->config.lifetime_unit_s) * 1000;
     // NOTE: 90% of the lifetime is arbitrary
