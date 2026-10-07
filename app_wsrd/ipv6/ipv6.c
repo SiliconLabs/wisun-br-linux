@@ -683,6 +683,16 @@ static void ipv6_push_rpl_tunhdr(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf,
                                                 rpl_mrhof_rank(ipv6)));
 }
 
+void ipv6_confirm(struct ipv6_ctx *ipv6, const struct eui64 *dst, int handle, bool success)
+{
+    if (eui64_is_bc(dst)) {
+        mpl_msg_confirm(&ipv6->mpl, (void *)((uintptr_t)handle + 1));
+        return;
+    }
+
+    ipv6_nud_confirm_ns(ipv6, handle, success);
+}
+
 int ipv6_sendto_mac(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf,
                     const struct rpl_rpi *rpi)
 {
