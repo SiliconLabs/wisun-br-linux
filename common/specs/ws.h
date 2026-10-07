@@ -207,4 +207,7 @@ enum {
  */
 #define WS_EWMA_SF (1.0 / 8.0)
 
+// Wi-SUN FAN 1.1v07 - 6.2.3.1.6.1 Link Metrics
+#define WS_RSL_NORMALIZE_OFFSET 174
+
 #endif

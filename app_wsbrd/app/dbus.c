@@ -557,11 +557,11 @@ static void dbus_message_append_node(sd_bus_message *m, const char *property,
             dbus_message_close_info(m, property);
             if (neighbor->rx_power_dbm != INT_MAX) {
                 dbus_message_open_info(m, property, "rssi", "y");
-                sd_bus_message_append(m, "y", (uint8_t)(neighbor->rx_power_dbm + 174));
+                sd_bus_message_append(m, "y", (uint8_t)(neighbor->rx_power_dbm + WS_RSL_NORMALIZE_OFFSET));
                 dbus_message_close_info(m, property);
             } else if (neighbor->rx_power_dbm_unsecured != INT_MAX) {
                 dbus_message_open_info(m, property, "rssi", "y");
-                sd_bus_message_append(m, "y", (uint8_t)(neighbor->rx_power_dbm_unsecured + 174));
+                sd_bus_message_append(m, "y", (uint8_t)(neighbor->rx_power_dbm_unsecured + WS_RSL_NORMALIZE_OFFSET));
                 dbus_message_close_info(m, property);
             }
             if (!isnan(neighbor->rsl_in_dbm)) {

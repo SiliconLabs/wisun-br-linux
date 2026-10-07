@@ -36,9 +36,6 @@
 
 #include "ws_ie.h"
 
-// Wi-SUN FAN 1.1v07 - 6.2.3.1.6.1 Link Metrics
-#define WS_RSL_NORMALIZE_OFFSET 174
-
 // Wi-SUN FAN 1.1v07 - 6.3.2.3.2.1.3 Field Definitions
 #define WS_CLOCK_DRIFT_NOT_PROVIDED 255
 
