@@ -138,7 +138,7 @@ void ipv6_ncr_start(struct ipv6_ctx *ipv6);
  * reception of a NA packet. This is typically called on reception of an ACK
  * frame for a previously sent NS packet.
  */
-void ipv6_nud_confirm_ns(struct ipv6_ctx *ipv6, int handle, bool success);
+void ipv6_nud_confirm_ns(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh, int handle, bool success);
 
 /*
  *   Wi-SUN FAN 1.1v09 6.2.3.1.4.1 FFN Neighbor Discovery

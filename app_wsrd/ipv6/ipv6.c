@@ -685,12 +685,18 @@ static void ipv6_push_rpl_tunhdr(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf,
 
 void ipv6_confirm(struct ipv6_ctx *ipv6, const struct eui64 *dst, int handle, bool success)
 {
+    struct ipv6_neigh *neigh;
+
     if (eui64_is_bc(dst)) {
         mpl_msg_confirm(&ipv6->mpl, (void *)((uintptr_t)handle + 1));
         return;
     }
 
-    ipv6_nud_confirm_ns(ipv6, handle, success);
+    neigh = ipv6_neigh_get_from_eui64(ipv6, dst);
+    if (!neigh)
+        return;
+
+    ipv6_nud_confirm_ns(ipv6, neigh, handle, success);
 }
 
 int ipv6_sendto_mac(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf,

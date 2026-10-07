@@ -292,15 +292,10 @@ bool ipv6_has_pending_ns_aro(struct ipv6_ctx *ipv6)
     return SLIST_FIND(neigh, &ipv6->neigh_cache, link, ipv6_neigh_has_pending_aro(neigh)) != NULL;
 }
 
-void ipv6_nud_confirm_ns(struct ipv6_ctx *ipv6, int handle, bool success)
+void ipv6_nud_confirm_ns(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh, int handle, bool success)
 {
-    struct ipv6_neigh *neigh;
-
     BUG_ON(handle < 0);
-    SLIST_FOREACH(neigh, &ipv6->neigh_cache, link)
-        if (neigh->ns_handle == handle)
-            break;
-    if (!neigh)
+    if (!neigh || neigh->ns_handle != handle)
         return;
     neigh->ns_handle = -1;
     if (!success)
