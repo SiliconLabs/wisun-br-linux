@@ -696,19 +696,38 @@ void ipv6_confirm(struct ipv6_ctx *ipv6, const struct eui64 *dst, int handle, bo
     if (!neigh)
         return;
 
+    /*
+     *   Wi-SUN FAN 1.1v11 6.2.3.1.4.1 FFN Neighbor Discovery
+     * If unicast IP traffic, with inner or outer IPv6 header's source address
+     * and MAC source address set to a registered address, is transmitted
+     * within the lifetime of the address registration and a MAC-layer
+     * acknowledgement is received on the interface assigned the registered
+     * address, it is not necessary to perform the Neighbor Solicitation with
+     * ARO to refresh the lifetime of the registered address.
+     */
+    if (neigh->aro_refresh_handle == handle) {
+        neigh->aro_refresh_handle = -1;
+        if (success && !timer_stopped(&neigh->own_aro_timer) &&
+            !(handle == neigh->ns_handle && neigh->ns_has_aro))
+            ipv6_nud_own_aro_timer_start(ipv6, neigh);
+    }
     ipv6_nud_confirm_ns(ipv6, neigh, handle, success);
 }
 
 int ipv6_sendto_mac(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf,
                     const struct rpl_rpi *rpi)
 {
+    struct ipv6_neigh *neigh = NULL;
     const struct in6_addr *nxthop;
     struct eui64 dst_eui64;
     struct ip6_hdr *hdr;
+    bool src_is_own_gua;
+    int handle;
     int ret;
 
     BUG_ON(pktbuf_len(pktbuf) < sizeof(struct ip6_hdr));
     hdr = (struct ip6_hdr *)pktbuf_head(pktbuf);
+    src_is_own_gua = IN6_ARE_ADDR_EQUAL(&hdr->ip6_src, &ipv6->dhcp.iaaddr.ipv6);
 
     TRACE(TR_IPV6, "tx-ipv6 src=%s dst=%s",
           tr_ipv6(hdr->ip6_src.s6_addr), tr_ipv6(hdr->ip6_dst.s6_addr));
@@ -726,8 +745,19 @@ int ipv6_sendto_mac(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf,
      * Fields within the RPL Option that do not change hop-by-hop MUST remain
      * the same as those received from the prior tunnel.
      */
-    if (ret == IPV6_NXTHOP_RPL)
+    if (ret == IPV6_NXTHOP_RPL) {
         ipv6_push_rpl_tunhdr(ipv6, pktbuf, nxthop, rpi);
+        hdr = (struct ip6_hdr *)pktbuf_head(pktbuf);
+        src_is_own_gua |= IN6_ARE_ADDR_EQUAL(&hdr->ip6_src, &ipv6->dhcp.iaaddr.ipv6);
+    }
 
-    return lowpan_send(ipv6, pktbuf, &ipv6->eui64, &dst_eui64);
+    if (src_is_own_gua)
+        neigh = ipv6_neigh_get_from_eui64(ipv6, &dst_eui64);
+
+    handle = lowpan_send(ipv6, pktbuf, &ipv6->eui64, &dst_eui64);
+    if (handle < 0 || !neigh)
+        return handle;
+    if (neigh->aro_refresh_handle < 0 && !timer_stopped(&neigh->own_aro_timer))
+        neigh->aro_refresh_handle = handle;
+    return handle;
 }

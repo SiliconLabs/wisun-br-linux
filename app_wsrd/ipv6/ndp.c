@@ -927,6 +927,7 @@ struct ipv6_neigh *ipv6_neigh_fetch(struct ipv6_ctx *ipv6,
     neigh->aro_lifetime.callback = ipv6_neigh_aro_expire;
     neigh->own_aro_timer.callback = ipv6_own_aro_timeout;
     neigh->ncr_timer.callback = ipv6_ncr_timeout;
+    neigh->aro_refresh_handle = -1;
     neigh->ns_handle = -1;
     neigh->tid = -1;
     TRACE(TR_NEIGH_IPV6, "neigh-ipv6 add %s eui64=%s",

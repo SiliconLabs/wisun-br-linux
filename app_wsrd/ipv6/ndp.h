@@ -81,6 +81,7 @@ struct ipv6_neigh {
     struct timer_entry ncr_timer;
     uint64_t ncr_timestamp_ms;
 
+    int  aro_refresh_handle; // -1 if not set
     int  ns_handle;
     bool ns_has_aro;
 
