@@ -292,6 +292,13 @@ bool ipv6_has_pending_ns_aro(struct ipv6_ctx *ipv6)
     return SLIST_FIND(neigh, &ipv6->neigh_cache, link, ipv6_neigh_has_pending_aro(neigh)) != NULL;
 }
 
+void ipv6_nud_own_aro_timer_start(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh)
+{
+    WARN_ON(!timer_stopped(&neigh->aro_lifetime));
+    timer_start_rel(&ipv6->timer_group, &neigh->own_aro_timer,
+                    ipv6->aro_lifetime_ms * 9 / 10);
+}
+
 void ipv6_nud_confirm_ns(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh, int handle, bool success)
 {
     BUG_ON(handle < 0);
@@ -329,8 +336,7 @@ void ipv6_nud_confirm_ns(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh, int ha
      * If the neighbor is not our parent anymore, we will unregister on DAO-ACK
      * or disconnection.
      */
-    WARN_ON(!timer_stopped(&neigh->aro_lifetime));
-    timer_start_rel(&ipv6->timer_group, &neigh->own_aro_timer, ipv6->aro_lifetime_ms - 5 * 60 * 1000);
+    ipv6_nud_own_aro_timer_start(ipv6, neigh);
 
     if (!neigh->rpl || !neigh->rpl->path_ctl || ipv6_has_pending_ns_aro(ipv6))
         return;

@@ -152,6 +152,8 @@ void ipv6_neigh_aro_refresh(struct ipv6_ctx *ipv6,
                             const struct eui64 *src_eui64,
                             const struct in6_addr *src);
 
+void ipv6_nud_own_aro_timer_start(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh);
+
 static inline bool ipv6_neigh_is_child(const struct ipv6_neigh *nce)
 {
     return !timer_stopped(&nce->aro_lifetime);
