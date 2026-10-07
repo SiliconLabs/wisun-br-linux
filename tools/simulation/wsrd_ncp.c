@@ -641,19 +641,6 @@ void __wrap_tun_addr_add(struct tun_ctx *tun, const struct in6_addr *addr, uint8
         ncp_ind_join_state();
 }
 
-// HACK: wsrd has no DAO join state, hook the txalg to catch a transition
-void __real_rfc8415_txalg_start(struct rfc8415_txalg *txalg);
-void __wrap_rfc8415_txalg_start(struct rfc8415_txalg *txalg)
-{
-    struct wsrd *wsrd = &g_wsrd;
-
-    __real_rfc8415_txalg_start(txalg);
-
-    if (txalg == &wsrd->ipv6.rpl.dao_txalg &&
-        wsrd->state == WSRD_STATE_ROUTING)
-        ncp_ind_join_state();
-}
-
 void __real_join_state_transition(struct wsrd *wsrd, enum wsrd_event event);
 void __wrap_join_state_transition(struct wsrd *wsrd, enum wsrd_event event)
 {
@@ -689,7 +676,16 @@ void __wrap_timer_start_rel(struct timer_group *group, struct timer_entry *timer
 
     __real_timer_start_rel(group, timer, offset_ms);
 
-    SLIST_FOREACH(nce, &wsrd->ipv6.neigh_cache, link) {
+    /*
+     * HACK: wsrd has no DAO join state, hook txalg.timer_delay to catch the
+     * DAO transition upon rfc8415_txalg_start().
+     */
+    if (&wsrd->ipv6.rpl.dao_txalg.timer_delay == timer && wsrd->state == WSRD_STATE_ROUTING) {
+        ncp_ind_join_state();
+        return;
+    }
+
+    SLIST_FOREACH(nce, &g_wsrd.ipv6.neigh_cache, link) {
         if (!nce->rpl || &nce->rpl->deny_timer != timer)
             continue;
         ncp_log_stack_event(SLI_LOG_BLACKLIST_PARENT, nce->eui64.u8, sizeof(nce->eui64.u8));

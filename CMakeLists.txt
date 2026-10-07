@@ -801,7 +801,6 @@ if(COMPILE_DEVTOOLS)
                 -Wl,--wrap=__tr_printf
                 -Wl,--wrap=join_state_transition
                 -Wl,--wrap=tun_addr_add
-                -Wl,--wrap=rfc8415_txalg_start
                 -Wl,--wrap=dbus_emit_change
                 -Wl,--wrap=ws_mode_switch_update
                 -Wl,--wrap=timer_start_rel
