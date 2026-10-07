@@ -241,6 +241,7 @@ int ipv6_own_aro_unregister(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh)
      *   progress or not.
      */
     timer_stop(&ipv6->timer_group, &neigh->own_aro_timer);
+    timer_stop(&ipv6->timer_group, &neigh->ncr_timer);
     return ipv6_send_ns_aro(ipv6, neigh, 1);
 }
 
@@ -456,16 +457,29 @@ static void ipv6_neigh_aro_expire(struct timer_group *group, struct timer_entry 
         ipv6_neigh_del(ipv6, nce);
 }
 
-static void ipv6_own_aro_refresh(struct timer_group *group, struct timer_entry *timer)
+static void ipv6_own_aro_refresh(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh)
 {
-    struct ipv6_neigh *neigh = container_of(timer, struct ipv6_neigh, own_aro_timer);
-    struct ipv6_ctx *ipv6 = container_of(group, struct ipv6_ctx, timer_group);
-
     BUG_ON(!neigh->rpl);
     // NOTE: do not refresh if not a parent anymore
     if (!neigh->rpl->path_ctl && !neigh->rpl->path_ctl_acked)
         return;
     ipv6_nud_set_state(ipv6, neigh, IPV6_NUD_PROBE);
+}
+
+static void ipv6_own_aro_timeout(struct timer_group *group, struct timer_entry *timer)
+{
+    struct ipv6_neigh *neigh = container_of(timer, struct ipv6_neigh, own_aro_timer);
+    struct ipv6_ctx *ipv6 = container_of(group, struct ipv6_ctx, timer_group);
+
+    ipv6_own_aro_refresh(ipv6, neigh);
+}
+
+static void ipv6_ncr_timeout(struct timer_group *group, struct timer_entry *timer)
+{
+    struct ipv6_neigh *neigh = container_of(timer, struct ipv6_neigh, ncr_timer);
+    struct ipv6_ctx *ipv6 = container_of(group, struct ipv6_ctx, timer_group);
+
+    ipv6_own_aro_refresh(ipv6, neigh);
 }
 
 static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
@@ -722,7 +736,7 @@ static void ipv6_recv_na_aro(struct ipv6_ctx *ipv6, const struct nd_neighbor_adv
          */
         if (time_now_ms(CLOCK_MONOTONIC) > nce->ncr_timestamp_ms + ipv6->ncr_resp_window_ms) {
             nce->ncr_timestamp_ms = time_now_ms(CLOCK_MONOTONIC);
-            timer_start_rel(&ipv6->timer_group, &nce->own_aro_timer,
+            timer_start_rel(&ipv6->timer_group, &nce->ncr_timer,
                             randf_range(0, ipv6->ncr_resp_window_ms));
         } else {
             TRACE(TR_DROP, "drop %-9s: ncr already in progress", "na(aro)");
@@ -910,7 +924,8 @@ struct ipv6_neigh *ipv6_neigh_fetch(struct ipv6_ctx *ipv6,
     neigh->eui64 = *eui64;
     neigh->nud_timer.callback = ipv6_nud_expire;
     neigh->aro_lifetime.callback = ipv6_neigh_aro_expire;
-    neigh->own_aro_timer.callback = ipv6_own_aro_refresh;
+    neigh->own_aro_timer.callback = ipv6_own_aro_timeout;
+    neigh->ncr_timer.callback = ipv6_ncr_timeout;
     neigh->ns_handle = -1;
     neigh->tid = -1;
     TRACE(TR_NEIGH_IPV6, "neigh-ipv6 add %s eui64=%s",
@@ -923,6 +938,7 @@ void ipv6_neigh_del(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh)
 {
     timer_stop(&ipv6->timer_group, &neigh->nud_timer);
     timer_stop(&ipv6->timer_group, &neigh->aro_lifetime);
+    timer_stop(&ipv6->timer_group, &neigh->ncr_timer);
     /*
      * Stopping this timer will ensure we do not send any NS(ARO) lifetime 0 to
      * the parent that is being deleted.
