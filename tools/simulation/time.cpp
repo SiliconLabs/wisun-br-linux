@@ -78,7 +78,8 @@ extern "C" int __wrap_timerfd_settime(int fd, int flags,
     ns3::Time t = ns3::Seconds(it_new->it_value.tv_sec) +
                   ns3::NanoSeconds(it_new->it_value.tv_nsec);
 
-    BUG_ON(flags != TFD_TIMER_ABSTIME);
+    BUG_ON((it_new->it_value.tv_sec || it_new->it_value.tv_nsec) &&
+           flags != TFD_TIMER_ABSTIME);
     BUG_ON(it_old);
     BUG_ON(it_new->it_interval.tv_sec || it_new->it_interval.tv_nsec);
     if (g_timer_event) {

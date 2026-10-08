@@ -15,6 +15,7 @@
 #include <sl_wisun_msg_api.h>
 #include <sl_wisun_version.h>
 #include <debug/sli_traces_events_list.h>
+#include <sys/timerfd.h>
 #include <endian.h>
 #include <limits.h>
 #include <math.h>
@@ -40,6 +41,9 @@ static void *ncp_main(void *arg)
     cfg->storage_delete = true;
     // Provide a UART device so parse_commandline succeeds
     wsrd_main(5, (char *[]){ "wsrd", "-F", g_config_filename, "-u", "/dev/null", NULL });
+
+    // HACK: Disable timer to prevent g_timerfd_mutex deadlock after disconnect.
+    timerfd_settime(timer_fd(), 0, &(struct itimerspec){ }, NULL);
     return NULL;
 }
 
