@@ -47,6 +47,7 @@ struct lowpan_reasm {
     SLIST_ENTRY(lowpan_reasm) link;
     struct eui64 src;
     struct eui64 dst;
+    uint8_t dispatch;
     uint16_t len;
     uint16_t tag;
     struct timer_entry timer;
@@ -199,15 +200,15 @@ int lowpan_frag_recv(struct lowpan_frag_ctx *ctx,
 {
     uint8_t src_iid[8], dst_iid[8];
     struct lowpan_reasm *reasm;
-    uint8_t offset, dispatch;
+    uint8_t offset, frag, dispatch;
     uint16_t tmp, tag, len;
-    int ret;
+    int ret = 0;
 
     tmp = pktbuf_pop_head_be16(pktbuf);
-    dispatch = tmp >> 8;
+    frag = tmp >> 8;
     len = FIELD_GET(LOWPAN_MASK_FRAG_DGRAM_SIZE, tmp);
     tag = pktbuf_pop_head_be16(pktbuf);
-    if (LOWPAN_DISPATCH_IS_FRAG1(dispatch))
+    if (LOWPAN_DISPATCH_IS_FRAG1(frag))
         offset = 0;
     else
         offset = pktbuf_pop_head_u8(pktbuf);
@@ -225,19 +226,22 @@ int lowpan_frag_recv(struct lowpan_frag_ctx *ctx,
      * [RFC4944], any header that cannot fit within the first fragment MUST
      * NOT be compressed.
      */
-    if (LOWPAN_DISPATCH_IS_FRAG1(dispatch)) {
+    if (LOWPAN_DISPATCH_IS_FRAG1(frag)) {
         if (pktbuf_len(pktbuf) < 1)
             return -EINVAL;
         dispatch = pktbuf->buf[pktbuf->offset_head];
-        if (!LOWPAN_DISPATCH_IS_IPHC(dispatch)) {
+        if (LOWPAN_DISPATCH_IS_IPHC(dispatch)) {
+            ipv6_addr_conv_iid_eui64(src_iid, src->u8);
+            ipv6_addr_conv_iid_eui64(dst_iid, dst->u8);
+            lowpan_iphc_decmpr(pktbuf, src_iid, dst_iid);
+        } else if (LOWPAN_DISPATCH_IS_IPV6(dispatch)) {
+            pktbuf_pop_head_u8(pktbuf); // Dispatch
+        } else {
             TRACE(TR_DROP, "drop %-9s: unsupported dispatch=%02x after frag1",
                   "6lowpan", dispatch);
             pktbuf->err = true;
             return -ENOTSUP;
         }
-        ipv6_addr_conv_iid_eui64(src_iid, src->u8);
-        ipv6_addr_conv_iid_eui64(dst_iid, dst->u8);
-        lowpan_iphc_decmpr(pktbuf, src_iid, dst_iid);
     }
 
     if (pktbuf->err)
@@ -253,11 +257,14 @@ int lowpan_frag_recv(struct lowpan_frag_ctx *ctx,
         return ret;
     }
 
+    if (LOWPAN_DISPATCH_IS_FRAG1(frag))
+        reasm->dispatch = dispatch;
     if (!SLIST_EMPTY(&reasm->holes))
         return -EAGAIN;
 
     TRACE(TR_IPV6, "6lowpan: reasm done");
-    ret = lowpan_iphc_decmpr_finish(reasm->buf, reasm->len);
+    if (LOWPAN_DISPATCH_IS_IPHC(reasm->dispatch))
+        ret = lowpan_iphc_decmpr_finish(reasm->buf, reasm->len);
     pktbuf_free(pktbuf);
     pktbuf_push_tail(pktbuf, reasm->buf, reasm->len);
     pktbuf->err = ret < 0;
