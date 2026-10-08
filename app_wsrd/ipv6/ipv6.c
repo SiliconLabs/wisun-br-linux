@@ -37,9 +37,13 @@
 #include "app_wsrd/ipv6/rpl_srh.h"
 #include "ipv6.h"
 
+struct ipv6_hopopts {
+    struct rpl_rpi rpi;
+};
+
 static const struct ip6_hbh *ipv6_process_hopopts(struct ipv6_ctx *ipv6,
                                                   struct pktbuf *pktbuf,
-                                                  struct rpl_rpi *rpi)
+                                                  struct ipv6_hopopts *hopopts)
 {
     struct iobuf_read iobuf = { };
     const struct ip6_hdr *hdr;
@@ -78,8 +82,7 @@ static const struct ip6_hbh *ipv6_process_hopopts(struct ipv6_ctx *ipv6,
             ret = rpl_rpi_process(ipv6, opt);
             if (ret < 0)
                 return NULL;
-            memcpy(rpi, ptr_offset(opt, sizeof(struct ip6_opt)),
-                   sizeof(struct rpl_rpi));
+            memcpy(&hopopts->rpi, opt + 1, sizeof(struct rpl_rpi));
             break;
         case IPV6_OPTION_MPL:
             ret = mpl_opt_process(&ipv6->mpl, hdr, opt);
@@ -196,10 +199,10 @@ static void ipv6_sendto_tun(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf)
 void ipv6_recvfrom_mac(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf, const struct eui64 *src_eui64)
 {
     struct in6_addr addr_linklocal = ipv6_prefix_linklocal;
+    struct ipv6_hopopts hopopts = { };
     const struct ip6_hbh *hbh = NULL;
     const struct icmpv6_hdr *icmp;
     const struct ip6_rthdr *rthdr;
-    struct rpl_rpi rpi = { };
     struct ip6_hdr hdr;
     int ret;
 
@@ -219,7 +222,7 @@ void ipv6_recvfrom_mac(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf, const struc
      * Destination Address field of the IPv6 header.
      */
     if (hdr.ip6_nxt == IPPROTO_HOPOPTS) {
-        hbh = ipv6_process_hopopts(ipv6, pktbuf, &rpi);
+        hbh = ipv6_process_hopopts(ipv6, pktbuf, &hopopts);
         if (!hbh)
             return;
         /*
@@ -351,7 +354,7 @@ submit:
         if (IN6_IS_ADDR_MULTICAST(&hdr.ip6_dst))
             ipv6_sendto_mac_earo_mc(ipv6, pktbuf);
         else
-            ipv6_sendto_mac(ipv6, pktbuf, &rpi);
+            ipv6_sendto_mac(ipv6, pktbuf, &hopopts.rpi);
     }
 }
 
