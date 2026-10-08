@@ -159,6 +159,9 @@ static void ipv6_sendto_mac_earo_mc(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf
      * NOTE: Send in unicast to each registered neighbor.
      */
     SLIST_FOREACH(nce, &ipv6->neigh_cache, link) {
+        if (IN6_ARE_ADDR_EQUAL_SAFE(&nce->gua, &hdr->ip6_src))
+            continue;
+
         enrolled = false;
 
         if (!ipv6_earo_mc_check(nce, &dst))
