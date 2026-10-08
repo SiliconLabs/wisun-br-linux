@@ -55,6 +55,8 @@ void lowpan_recv(struct ipv6_ctx *ipv6,
             TRACE(TR_DROP, "drop %-9s: malformed compressed header", "6lowpan");
             goto err;
         }
+    } else if (LOWPAN_DISPATCH_IS_IPV6(dispatch)) {
+        pktbuf_pop_head_u8(&pktbuf); // Dispatch
     } else {
         TRACE(TR_DROP, "drop %-9s: unsupported dispatch type 0x%02x", "6lowpan", dispatch);
         goto err;
