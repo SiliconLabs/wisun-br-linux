@@ -296,6 +296,8 @@ static void join_state_disconnecting_enter(struct wsrd *wsrd)
         ipv6_flush_tun(&wsrd->ipv6, 100); // Arbitrary timeout
     }
 
+    ipv6_earo_unregister_all(&wsrd->ipv6);
+
     if (wsrd->last_event != WSRD_EVENT_RPL_PREF_LOST)
         timer_stop(NULL, &wsrd->pan_timeout_timer);
     rpl_stop(&wsrd->ipv6);

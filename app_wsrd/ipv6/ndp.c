@@ -245,6 +245,25 @@ int ipv6_own_aro_unregister(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh)
     return ipv6_send_ns_aro(ipv6, neigh, 1);
 }
 
+void ipv6_earo_unregister_all(struct ipv6_ctx *ipv6)
+{
+    struct ipv6_neigh *nce, *tmp;
+    struct ndp_opt_earo earo = {
+        .status = NDP_ARO_STATUS_NOMEM,
+        .flags  = NDP_MASK_ARO_T,
+        .lifetime_minutes = htons(0),
+    };
+
+    SLIST_FOREACH_SAFE(nce, &ipv6->neigh_cache, link, tmp) {
+        if (nce->tid < 0)
+            continue;
+        earo.tid = nce->tid;
+        earo.eui64 = nce->eui64.be64;
+        ipv6_send_na_aro(ipv6, &nce->gua, &earo);
+        ipv6_neigh_del(ipv6, nce);
+    }
+}
+
 static int ipv6_send_ns(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh)
 {
     struct nd_neighbor_solicit *ns;
