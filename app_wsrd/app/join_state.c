@@ -239,8 +239,6 @@ static void join_state_5_enter(struct wsrd *wsrd)
 
 static void join_state_5_exit(struct wsrd *wsrd)
 {
-    struct ws_neigh *neigh, *tmp;
-
     BUG_ON(wsrd->ws.eapol_relay_fd < 0);
 
     /*
@@ -253,15 +251,12 @@ static void join_state_5_exit(struct wsrd *wsrd)
     trickle_stop(&wsrd->pa_tkl, NULL);
     trickle_stop(&wsrd->pc_tkl, NULL);
     timer_stop(&wsrd->ipv6.timer_group, &wsrd->ipv6.ncr_req_timer);
-
-    SLIST_FOREACH_SAFE(neigh, &wsrd->ws.neigh_table.neigh_list, link, tmp)
-        if (neigh->node_role == WS_NR_ROLE_LFN)
-            ws_neigh_del(&wsrd->ws.neigh_table, &neigh->eui64);
 }
 
 static void join_state_disconnecting_enter(struct wsrd *wsrd)
 {
     struct ipv6_neigh *parent = rpl_neigh_get_parent(&wsrd->ipv6, RPL_PATH_CTL_PREFERRED);
+    struct ws_neigh *neigh, *tmp;
 
     rfc8415_txalg_stop(&wsrd->supp.key_request_txalg);
     // NOTE: do not stop the DHCP client here since we may need our GUA
@@ -304,6 +299,10 @@ static void join_state_disconnecting_enter(struct wsrd *wsrd)
     if (wsrd->last_event != WSRD_EVENT_RPL_PREF_LOST)
         timer_stop(NULL, &wsrd->pan_timeout_timer);
     rpl_stop(&wsrd->ipv6);
+
+    SLIST_FOREACH_SAFE(neigh, &wsrd->ws.neigh_table.neigh_list, link, tmp)
+        if (neigh->node_role == WS_NR_ROLE_LFN)
+            ws_neigh_del(&wsrd->ws.neigh_table, &neigh->eui64);
 }
 
 static inline void join_state_disconnecting_exit(struct wsrd *wsrd)
