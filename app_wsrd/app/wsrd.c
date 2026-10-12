@@ -107,6 +107,8 @@ static void wsrd_on_dhcp_txalg_failure(struct rfc8415_txalg *txalg)
     struct wsrd *wsrd = container_of(txalg, struct wsrd, ipv6.dhcp.solicit_txalg);
     struct ipv6_neigh *parent = rpl_neigh_get_parent(&wsrd->ipv6, RPL_PATH_CTL_PREFERRED);
 
+    TRACE(TR_DHCP, "dhcp: solicit failure");
+
     BUG_ON(!parent);
     rpl_neigh_deny(&wsrd->ipv6, parent);
     parent = rpl_neigh_get_parent(&wsrd->ipv6, RPL_PATH_CTL_PREFERRED);
