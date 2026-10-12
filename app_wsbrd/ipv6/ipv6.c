@@ -1213,8 +1213,7 @@ buffer_t *ipv6_forwarding_up(buffer_t *buf)
         if (is_for_linux(*nh_ptr, ptr))
             return ipv6_tun_up(buf);
     } else { /* unicast */
-        if (buf->link_specific.ieee802_15_4.requestAck)
-            ipv6_refresh_neighbor_lifetime(buf, &ll_src);
+        ipv6_refresh_neighbor_lifetime(buf, &ll_src);
 
         if (!for_us)
             return ipv6_consider_forwarding_unicast_packet(buf, cur);
