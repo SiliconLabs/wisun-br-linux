@@ -455,7 +455,8 @@ static void ipv6_neigh_aro_expire(struct timer_group *group, struct timer_entry 
     struct ipv6_neigh *nce = container_of(timer, struct ipv6_neigh, aro_lifetime);
     struct ipv6_ctx *ipv6 = container_of(group, struct ipv6_ctx, timer_group);
 
-    TRACE(TR_NEIGH_IPV6, "neigh-ipv6 aro %s expire", tr_ipv6(nce->gua.s6_addr));
+    TRACE(TR_NEIGH_IPV6, "neigh-ipv6 aro %s expire eui64=%s",
+          tr_ipv6(nce->gua.s6_addr), tr_eui64(nce->eui64.u8));
     // NOTE: Keep neighbor if it has associated RPL data.
     if (nce->nud_state == IPV6_NUD_UNREACHABLE || !nce->rpl)
         ipv6_neigh_del(ipv6, nce);
@@ -619,8 +620,9 @@ void ipv6_neigh_aro_refresh(struct ipv6_ctx *ipv6,
         return;
     timer_start_rel(&ipv6->timer_group, &nce->aro_lifetime,
                     timer_duration_ms(&nce->aro_lifetime));
-    TRACE(TR_NEIGH_IPV6, "neigh-ipv6 aro %s set lifetime=%umin (refresh)",
-          tr_ipv6(src->s6_addr), (int)(timer_duration_ms(&nce->aro_lifetime) / 1000 / 60));
+    TRACE(TR_NEIGH_IPV6, "neigh-ipv6 aro %s set lifetime=%umin eui64=%s (refresh)",
+          tr_ipv6(src->s6_addr), (int)(timer_duration_ms(&nce->aro_lifetime) / 1000 / 60),
+          tr_eui64(nce->eui64.u8));
 }
 
 void ipv6_recv_ns(struct ipv6_ctx *ipv6,
