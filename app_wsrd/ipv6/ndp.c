@@ -294,6 +294,9 @@ bool ipv6_has_pending_ns_aro(struct ipv6_ctx *ipv6)
 
 void ipv6_nud_own_aro_timer_start(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh)
 {
+    TRACE(TR_NEIGH_IPV6, "neigh-ipv6 aro %s set lifetime=%umin eui64=%s (own%s)",
+          tr_ipv6(neigh->gua.s6_addr), (int)(ipv6->aro_lifetime_ms / 1000 / 60),
+          tr_eui64(neigh->eui64.u8), timer_stopped(&neigh->own_aro_timer) ? "" : " refresh");
     WARN_ON(!timer_stopped(&neigh->aro_lifetime));
     timer_start_rel(&ipv6->timer_group, &neigh->own_aro_timer,
                     ipv6->aro_lifetime_ms * 9 / 10);
@@ -472,6 +475,8 @@ static void ipv6_own_aro_timeout(struct timer_group *group, struct timer_entry *
     struct ipv6_neigh *neigh = container_of(timer, struct ipv6_neigh, own_aro_timer);
     struct ipv6_ctx *ipv6 = container_of(group, struct ipv6_ctx, timer_group);
 
+    TRACE(TR_NEIGH_IPV6, "neigh-ipv6 aro %s expire eui64=%s (own)",
+          tr_ipv6(neigh->gua.s6_addr), tr_eui64(neigh->eui64.u8));
     ipv6_own_aro_refresh(ipv6, neigh);
 }
 
