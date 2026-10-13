@@ -1015,7 +1015,8 @@ void ws_on_recv_ind(struct ws_ctx *ws, struct ws_ind *ind)
             return;
         }
     } else if (ws_wh_lutt_read(ind->ie_hdr.data, ind->ie_hdr.data_size, &ie_lutt)) {
-        if (wsrd->state != WSRD_STATE_OPERATIONAL) {
+        if (wsrd->state != WSRD_STATE_OPERATIONAL ||
+            !ws_gtk_installed(&wsrd->supp.gtks[wsrd->ws.lgak_index - 1])) {
             TRACE(TR_DROP, "drop %-9s: LFN support not ready",
                   tr_ws_frame(ie_lutt.message_type));
             ws_neigh_del(&wsrd->ws.neigh_table, &ind->neigh->eui64);
