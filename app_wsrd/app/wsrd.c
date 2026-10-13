@@ -205,6 +205,7 @@ struct wsrd g_wsrd = {
     // Wi-SUN FAN 1.1v08 - 6.5.2.1.1 SUP Operation
     .supp.key_request_txalg.irt_s       =  300, //  5 * 60
     .supp.key_request_txalg.mrt_s       = 3600, // 60 * 60
+    .supp.key_request_txalg.mrc         = 3, // Arbitrary
     // RFC 8415 15. Reliability of Client-Initiated Message Exchanges
     .supp.key_request_txalg.rand_min    = -0.1,
     .supp.key_request_txalg.rand_max    = +0.1,
@@ -429,7 +430,6 @@ static void wsrd_eapol_on_failure(struct supp_ctx *supp)
      * WSRD_EVENT_AUTH_FAIL if we have no-more GTKs installed or start the
      * Key-Request txalg again. See supp_start_key_request() for more details.
      */
-    // TODO: check LGTKL once LFN are supported
     if (wsrd->ws.pan_version != -1 && ws_gtkl(wsrd->supp.gtks, WS_GTK_COUNT))
         supp_start_key_request(&wsrd->supp);
     if (wsrd->ws.pan_version == -1 || !ws_gtkl(wsrd->supp.gtks, WS_GTK_COUNT)) {
