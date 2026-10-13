@@ -457,6 +457,7 @@ static void ipv6_neigh_aro_expire(struct timer_group *group, struct timer_entry 
 
     TRACE(TR_NEIGH_IPV6, "neigh-ipv6 aro %s expire eui64=%s",
           tr_ipv6(nce->gua.s6_addr), tr_eui64(nce->eui64.u8));
+    nce->tid = -1;
     // NOTE: Keep neighbor if it has associated RPL data.
     if (nce->nud_state == IPV6_NUD_UNREACHABLE || !nce->rpl)
         ipv6_neigh_del(ipv6, nce);
