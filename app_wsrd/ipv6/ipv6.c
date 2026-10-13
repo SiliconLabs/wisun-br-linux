@@ -39,6 +39,7 @@
 
 struct ipv6_hopopts {
     struct rpl_rpi rpi;
+    bool has_mpl;
 };
 
 static const struct ip6_hbh *ipv6_process_hopopts(struct ipv6_ctx *ipv6,
@@ -88,6 +89,7 @@ static const struct ip6_hbh *ipv6_process_hopopts(struct ipv6_ctx *ipv6,
             ret = mpl_opt_process(&ipv6->mpl, hdr, opt);
             if (ret < 0)
                 return NULL;
+            hopopts->has_mpl = true;
             break;
         default:
             switch (IP6OPT_TYPE(opt->ip6o_type)) {
@@ -351,10 +353,13 @@ submit:
         ret = ipv6_fwd_check_hlim(ipv6, pktbuf);
         if (ret < 0)
             return;
-        if (IN6_IS_ADDR_MULTICAST(&hdr.ip6_dst))
+        if (IN6_IS_ADDR_MULTICAST(&hdr.ip6_dst)) {
             ipv6_sendto_mac_earo_mc(ipv6, pktbuf);
-        else
+            if (!hopopts.has_mpl && !IN6_IS_ADDR_UNSPECIFIED(&ipv6->dhcp.iaaddr.ipv6))
+                mpl_msg_gen(&ipv6->mpl, &ipv6->dhcp.iaaddr.ipv6, pktbuf);
+        } else {
             ipv6_sendto_mac(ipv6, pktbuf, &hopopts.rpi);
+        }
     }
 }
 
