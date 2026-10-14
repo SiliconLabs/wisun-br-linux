@@ -132,6 +132,11 @@ void rpl_neigh_del(struct ipv6_ctx *ipv6, struct ipv6_neigh *nce)
     nce->rpl = NULL;
 }
 
+bool rpl_is_parent(const struct ipv6_neigh *nce)
+{
+    return nce->rpl && nce->rpl->path_ctl;
+}
+
 bool rpl_has_acked_parent(struct ipv6_ctx *ipv6)
 {
     struct ipv6_neigh *nce;
@@ -784,7 +789,7 @@ static void rpl_recv_dio(struct ipv6_ctx *ipv6, const uint8_t *buf, size_t buf_l
      * A Router MUST send a new DAO to the Border Router
      */
     dodag_verno_old = ipv6->rpl.dodag_verno;
-    if (nce->rpl && nce->rpl->path_ctl && seqno_cmp8(dio->dodag_verno, ipv6->rpl.dodag_verno) > 0) {
+    if (rpl_is_parent(nce) && seqno_cmp8(dio->dodag_verno, ipv6->rpl.dodag_verno) > 0) {
         ipv6->rpl.dodag_verno = dio->dodag_verno;
         ipv6->rpl.mrhof.lowest_advertised_rank = RPL_RANK_INFINITE;
         rpl_start_dao(ipv6);

@@ -280,7 +280,7 @@ static inline bool ipv6_neigh_has_pending_aro(struct ipv6_neigh *neigh)
 {
     if (neigh->ns_handle < 0)
         return false;
-    if (neigh->rpl && neigh->rpl->path_ctl && !timer_stopped(&neigh->own_aro_timer))
+    if (rpl_is_parent(neigh) && !timer_stopped(&neigh->own_aro_timer))
         return true;
     return neigh->ns_has_aro;
 }
@@ -319,7 +319,7 @@ void ipv6_nud_confirm_ns(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh, int ha
      * parent.
      */
     if (!neigh->ns_has_aro) {
-        if (neigh->rpl && neigh->rpl->path_ctl &&
+        if (rpl_is_parent(neigh) &&
             !IN6_IS_ADDR_UNSPECIFIED(&ipv6->dhcp.iaaddr.ipv6))
             ipv6_nud_set_state(ipv6, neigh, IPV6_NUD_PROBE);
         return;
@@ -341,7 +341,7 @@ void ipv6_nud_confirm_ns(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh, int ha
      */
     ipv6_nud_own_aro_timer_start(ipv6, neigh);
 
-    if (!neigh->rpl || !neigh->rpl->path_ctl || ipv6_has_pending_ns_aro(ipv6))
+    if (!rpl_is_parent(neigh) || ipv6_has_pending_ns_aro(ipv6))
         return;
     /*
      * NOTE: arbitrarily start a 3s timer before sending DAO to allow for
@@ -580,7 +580,7 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
     }
 
     // NOTE: Parent will be discarded during parent selection as it is a child
-    if (nce->rpl && nce->rpl->path_ctl) {
+    if (rpl_is_parent(nce)) {
         WARN("discard child from parent set");
         rpl_update_parents(ipv6);
         if (!rpl_neigh_get_parent(ipv6, RPL_PATH_CTL_PREFERRED)) {
@@ -726,7 +726,7 @@ static void ipv6_recv_na_aro(struct ipv6_ctx *ipv6, const struct nd_neighbor_adv
         return;
     }
 
-    if (!nce->rpl || !nce->rpl->path_ctl) {
+    if (!rpl_is_parent(nce)) {
         TRACE(TR_DROP, "drop %-9s: not our parent", "na(aro)");
         return;
     }

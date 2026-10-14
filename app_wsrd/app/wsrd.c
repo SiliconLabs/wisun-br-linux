@@ -496,7 +496,7 @@ static void wsrd_on_dhcp_addr_add(struct dhcp_client *client)
     // TODO: set prefix len to 128, and add default route instead
     tun_addr_add(&wsrd->ipv6.tun, &client->iaaddr.ipv6, 64);
     SLIST_FOREACH(nce, &wsrd->ipv6.neigh_cache, link)
-        if (nce->rpl && nce->rpl->path_ctl)
+        if (rpl_is_parent(nce))
             ipv6_nud_set_state(&wsrd->ipv6, nce, IPV6_NUD_PROBE);
 }
 

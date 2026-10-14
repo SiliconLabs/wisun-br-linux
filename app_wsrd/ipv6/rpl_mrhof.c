@@ -576,7 +576,7 @@ uint16_t rpl_mrhof_rank(struct ipv6_ctx *ipv6)
      *    MinHopRankIncrease * (1 + floor(Rank/MinHopRankIncrease)).
      */
     SLIST_FOREACH(nce, &ipv6->neigh_cache, link) {
-        if (!nce->rpl || !nce->rpl->path_ctl)
+        if (!rpl_is_parent(nce))
             continue;
         if (worst_rank >= ntohs(nce->rpl->dio.rank))
             continue;

@@ -122,5 +122,6 @@ bool rpl_has_acked_parent(struct ipv6_ctx *ipv6);
 bool rpl_can_update_parent(struct ipv6_ctx *ipv6);
 void rpl_update_parents(struct ipv6_ctx *ipv6);
 void rpl_neigh_deny(struct ipv6_ctx *ipv6, struct ipv6_neigh *neigh);
+bool rpl_is_parent(const struct ipv6_neigh *nce);
 
 #endif
