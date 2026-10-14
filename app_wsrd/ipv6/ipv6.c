@@ -392,8 +392,7 @@ enum {
  */
 static int ipv6_nxthop(struct ipv6_ctx *ipv6,
                        const struct in6_addr *dst,
-                       const struct in6_addr **nxthop,
-                       bool routing)
+                       const struct in6_addr **nxthop)
 {
     struct ipv6_neigh *nce;
     float etx;
@@ -419,23 +418,13 @@ static int ipv6_nxthop(struct ipv6_ctx *ipv6,
         return IPV6_NXTHOP_LINKLOCAL;
     }
 
-    nce = ipv6_neigh_get_from_gua(ipv6, dst);
-    if (!routing) {
-        if (nce) {
-            *nxthop = &nce->gua;
-            return IPV6_NXTHOP_NCE;
-        } else {
-            TRACE(TR_TX_ABORT, "tx-abort %-9s: no next hop available", "ipv6");
-            return -ENETUNREACH;
-        }
-    }
-
     /*
      *   RFC 6550 9. Downward Routes
      * A node may send a P2P packet destined to a one-hop neighbor directly to
      * that node.
      * NOTE: Only allow for children, parents and neighbors with good metrics.
      */
+    nce = ipv6_neigh_get_from_gua(ipv6, dst);
     if (nce) {
         etx = rpl_mrhof_etx(ipv6, nce);
         if (ipv6_neigh_is_child(nce) || rpl_is_parent(nce) ||
@@ -731,7 +720,7 @@ int ipv6_sendto_mac(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf,
     TRACE(TR_IPV6, "tx-ipv6 src=%s dst=%s",
           tr_ipv6(hdr->ip6_src.s6_addr), tr_ipv6(hdr->ip6_dst.s6_addr));
 
-    ret = ipv6_nxthop(ipv6, &hdr->ip6_dst, &nxthop, rpi != NULL);
+    ret = ipv6_nxthop(ipv6, &hdr->ip6_dst, &nxthop);
     if (ret < 0)
         return ret;
     ipv6_addr_resolution(ipv6, nxthop, &dst_eui64);
