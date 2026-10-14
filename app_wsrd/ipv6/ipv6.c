@@ -38,6 +38,7 @@
 #include "ipv6.h"
 
 struct ipv6_hopopts {
+    bool has_rpi;
     struct rpl_rpi rpi;
     bool has_mpl;
 };
@@ -83,6 +84,7 @@ static const struct ip6_hbh *ipv6_process_hopopts(struct ipv6_ctx *ipv6,
             ret = rpl_rpi_process(ipv6, opt);
             if (ret < 0)
                 return NULL;
+            hopopts->has_rpi = true;
             memcpy(&hopopts->rpi, opt + 1, sizeof(struct rpl_rpi));
             break;
         case IPV6_OPTION_MPL:
@@ -361,7 +363,7 @@ submit:
             if (!hopopts.has_mpl && !IN6_IS_ADDR_UNSPECIFIED(&ipv6->dhcp.iaaddr.ipv6))
                 mpl_msg_gen(&ipv6->mpl, &ipv6->dhcp.iaaddr.ipv6, pktbuf);
         } else {
-            ipv6_sendto_mac(ipv6, pktbuf, &hopopts.rpi);
+            ipv6_sendto_mac(ipv6, pktbuf, hopopts.has_rpi ? &hopopts.rpi : NULL);
         }
     }
 }
@@ -560,7 +562,6 @@ void ipv6_recvfrom_tun(struct ipv6_ctx *ipv6)
 {
     struct pktbuf pktbuf = { };
     const struct ip6_hdr *hdr;
-    struct rpl_rpi rpi = { };
     ssize_t size;
 
     pktbuf_push_tail(&pktbuf, NULL, 1500);
@@ -591,7 +592,7 @@ void ipv6_recvfrom_tun(struct ipv6_ctx *ipv6)
         return;
     }
 
-    ipv6_sendto_mac(ipv6, &pktbuf, &rpi);
+    ipv6_sendto_mac(ipv6, &pktbuf, NULL);
 err:
     pktbuf_free(&pktbuf);
 }
@@ -645,7 +646,6 @@ static void ipv6_push_rpl_tunhdr(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf,
 
     parent = rpl_neigh_get_parent(ipv6, RPL_PATH_CTL_PREFERRED);
     BUG_ON(!parent);
-    BUG_ON(!old_rpi);
 
     hbh_len = sizeof(struct ip6_hbh) + sizeof(struct ip6_opt) + sizeof(struct rpl_rpi);
     BUG_ON(hbh_len % 8);
@@ -665,7 +665,7 @@ static void ipv6_push_rpl_tunhdr(struct ipv6_ctx *ipv6, struct pktbuf *pktbuf,
     opt->ip6o_type = IPV6_OPTION_RPI_DEPRECATED;
     opt->ip6o_len  = sizeof(struct rpl_rpi);
     rpi = ptr_offset(opt, sizeof(struct ip6_opt));
-    rpi->flags       = old_rpi->flags & ~RPL_MASK_RPI_O;
+    rpi->flags       = old_rpi ? old_rpi->flags & ~RPL_MASK_RPI_O : 0;
     rpi->instance_id = parent->rpl->dio.instance_id;
     rpi->sender_rank = htons(rpl_dag_rank(ntohs(parent->rpl->config.min_hop_rank_inc),
                                                 rpl_mrhof_rank(ipv6)));
