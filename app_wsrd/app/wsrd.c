@@ -402,6 +402,8 @@ static void wsrd_eapol_on_gtk_change(struct supp_ctx *supp, const uint8_t gtk[16
         rcp_set_sec_key(&wsrd->ws.rcp, index, gak, frame_counter);
     } else {
         rcp_set_sec_key(&wsrd->ws.rcp, index, NULL, 0);
+        if (index == wsrd->ws.lgak_index)
+            ws_neigh_clean_lfn(&wsrd->ws.neigh_table);
     }
     dbus_emit_change(index <= WS_GTK_COUNT ? "Gaks" : "Lgaks");
 
