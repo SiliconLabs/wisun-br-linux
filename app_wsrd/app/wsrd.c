@@ -429,12 +429,13 @@ static void wsrd_eapol_on_failure(struct supp_ctx *supp)
      * WSRD_EVENT_AUTH_FAIL if we have no-more GTKs installed or start the
      * Key-Request txalg again. See supp_start_key_request() for more details.
      */
-    ws_neigh->ie_pan.routing_cost = 0xffff;
     // TODO: check LGTKL once LFN are supported
     if (wsrd->ws.pan_version != -1 && ws_gtkl(wsrd->supp.gtks, WS_GTK_COUNT))
         supp_start_key_request(&wsrd->supp);
-    if (wsrd->ws.pan_version == -1 || !ws_gtkl(wsrd->supp.gtks, WS_GTK_COUNT))
+    if (wsrd->ws.pan_version == -1 || !ws_gtkl(wsrd->supp.gtks, WS_GTK_COUNT)) {
+        ws_neigh->ie_pan.routing_cost = 0xffff;
         join_state_transition(wsrd, WSRD_EVENT_AUTH_FAIL);
+    }
 }
 
 static void wsrd_eapol_sendto_mac(struct supp_ctx *supp, uint8_t kmp_id, const void *pkt,
