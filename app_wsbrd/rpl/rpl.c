@@ -478,8 +478,10 @@ static bool rpl_apply_transits(struct rpl_root *root,
             continue;
         if (opt_type == RPL_OPT_TARGET && !opt_transit)
             continue; // Skip grouped target options
+        if (opt_type == RPL_OPT_TARGET && opt_transit)
+            break;
         if (opt_type != RPL_OPT_TRANSIT)
-            break; // No more transits for the current target
+            continue; // Skip unsupported options
         opt_transit = iobuf_pop_data_ptr(&opt_buf, sizeof(*opt_transit));
         if (opt_transit)
             updated_transits |= rpl_transit_update(root, opt_target, opt_transit);

@@ -7,6 +7,8 @@
   - `wsbrd`: Allow ARIB regulation with FSK FEC: this config is valid as long
     as care is taken regarding packet sizes and TX budget restriction imposed
     by regulation.
+  - `wsbrd`: Fix DAO parsing with unsupported RPL options: a RPL Target
+    Descriptor option could cause the parser to ignore following options.
   - `wsbrd`: Fix invalid PAN ID insertion in LTS frames.
   - `wsbrd`: Fix memory leak when loading IPv6 neighbors from storage upon
     reboot.
