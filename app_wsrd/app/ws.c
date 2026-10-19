@@ -475,7 +475,7 @@ void ws_check_gtkhash(struct wsrd *wsrd)
             send_key_request = true;
     }
     if (send_key_request)
-        supp_start_key_request(&wsrd->supp);
+        supp_start_key_request(&wsrd->supp, wsrd->ws.gtkhash);
 }
 
 static void ws_disable_lfn(struct wsrd *wsrd)

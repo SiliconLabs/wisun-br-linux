@@ -26,6 +26,7 @@
 #include "common/mbedtls_extra.h"
 #include "common/string_extra.h"
 #include "common/time_extra.h"
+#include "common/mathutils.h"
 #include "common/memutils.h"
 #include "common/eapol.h"
 #include "common/eui64.h"
@@ -252,15 +253,19 @@ bool supp_gtkhash_mismatch(struct supp_ctx *supp, const uint8_t gtkhash[8], uint
     return mismatch;
 }
 
-void supp_start_key_request(struct supp_ctx *supp)
+void supp_start_key_request(struct supp_ctx *supp,
+                            const uint8_t gtkhash[WS_GTK_COUNT + WS_LGTK_COUNT][8])
 {
     if (!rfc8415_txalg_stopped(&supp->key_request_txalg) || !timer_stopped(&supp->failure_timer))
         return;
 
-    if (ws_gtkl(supp->gtks, ARRAY_SIZE(supp->gtks)))
-        supp->key_request_txalg.max_delay_s = supp->cfg->gtk_max_mismatch_s;
-    else
+    // NOTE: Accelerate key request for the first (L)GTK
+    if (!ws_gtkl(supp->gtks, WS_GTK_COUNT) ||
+        (gtkhash && memzcmp(gtkhash + WS_GTK_COUNT, 8 * WS_LGTK_COUNT) &&
+         !ws_gtkl(supp->gtks + WS_GTK_COUNT, WS_LGTK_COUNT)))
         supp->key_request_txalg.max_delay_s = 30; // Unspecified
+    else
+        supp->key_request_txalg.max_delay_s = supp->cfg->gtk_max_mismatch_s;
 
     rfc8415_txalg_start(&supp->key_request_txalg);
     supp->running = true;

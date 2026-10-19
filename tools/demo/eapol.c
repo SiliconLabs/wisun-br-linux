@@ -112,7 +112,7 @@ static void supp_on_failure(struct supp_ctx *supp)
         INFO("failure");
         exit(EXIT_FAILURE);
     }
-    supp_start_key_request(supp);
+    supp_start_key_request(supp, NULL);
 }
 
 static void auth_sendto_mac(struct auth_ctx *auth, uint8_t kmp_id,
@@ -151,7 +151,8 @@ static void auth_on_gtk_change(struct auth_ctx *auth, uint8_t removed_mask, uint
             INFO("auth remove   %s", tr_gtkname(slot));
         if (installed_mask & BIT(slot)) {
             INFO("auth install  %s=%s", tr_gtkname(slot), tr_key(auth->gtks[slot].key, 16));
-            supp_start_key_request(&ctx->supp); // supp received a new GTKHASH-IE
+            // supp received a new GTKHASH-IE
+            supp_start_key_request(&ctx->supp, NULL);
         }
         if (activated_mask & BIT(slot))
             INFO("auth activate %s", tr_gtkname(slot));
@@ -339,7 +340,7 @@ static void init(struct ctx *ctx, struct auth_cfg *auth_cfg, struct supp_cfg *su
         auth_cfg->ffn.pmk_lifetime_s = 0; // Infinite
     }
 
-    supp_start_key_request(&ctx->supp);
+    supp_start_key_request(&ctx->supp, NULL);
 
     ctx->auth_fd = socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP);
     FATAL_ON(ctx->auth_fd < 0, 2, "socket: %m");

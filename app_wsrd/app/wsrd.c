@@ -431,7 +431,7 @@ static void wsrd_eapol_on_failure(struct supp_ctx *supp)
      * Key-Request txalg again. See supp_start_key_request() for more details.
      */
     if (wsrd->ws.pan_version != -1 && ws_gtkl(wsrd->supp.gtks, WS_GTK_COUNT))
-        supp_start_key_request(&wsrd->supp);
+        supp_start_key_request(&wsrd->supp, wsrd->ws.gtkhash);
     if (wsrd->ws.pan_version == -1 || !ws_gtkl(wsrd->supp.gtks, WS_GTK_COUNT)) {
         ws_neigh->ie_pan.routing_cost = 0xffff;
         join_state_transition(wsrd, WSRD_EVENT_AUTH_FAIL);

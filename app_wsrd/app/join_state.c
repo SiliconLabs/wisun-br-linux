@@ -118,7 +118,7 @@ static void join_state_2_enter(struct wsrd *wsrd)
     supp_reset(&wsrd->supp);
 
     INFO("Join state 2: Authenticate");
-    supp_start_key_request(&wsrd->supp);
+    supp_start_key_request(&wsrd->supp, NULL);
 }
 
 static void join_state_3_enter(struct wsrd *wsrd)
