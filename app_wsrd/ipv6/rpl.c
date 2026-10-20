@@ -979,8 +979,7 @@ static void rpl_recv_dao_ack(struct ipv6_ctx *ipv6, const uint8_t *buf, size_t b
         rpl_dao_txalg_failure(&ipv6->rpl.dao_txalg);
         return;
     }
-    if (timer_stopped(&ipv6->rpl.dao_refresh_timer))
-        return;
+
     SLIST_FOREACH(nce, &ipv6->neigh_cache, link) {
         if (!nce->rpl)
             continue;
