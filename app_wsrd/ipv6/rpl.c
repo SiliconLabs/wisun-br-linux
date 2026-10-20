@@ -638,15 +638,9 @@ void rpl_dao_txalg_send(struct rfc8415_txalg *txalg)
 {
     struct ipv6_ctx *ipv6 = container_of(txalg, struct ipv6_ctx, rpl.dao_txalg);
     struct ipv6_neigh *parent = rpl_neigh_get_parent(ipv6, RPL_PATH_CTL_PREFERRED);
-    uint64_t rpl_unit_ms;
 
     BUG_ON(!parent);
     rpl_send_dao(ipv6, RPL_DAO_INCLUDE_SELF | RPL_DAO_INCLUDE_PROXY);
-
-    rpl_unit_ms = ntohs(parent->rpl->config.lifetime_unit_s) * 1000;
-    // NOTE: 90% of the lifetime is arbitrary
-    timer_start_rel(&ipv6->timer_group, &ipv6->rpl.dao_refresh_timer,
-                    parent->rpl->config.lifetime_default * rpl_unit_ms * 90 / 100);
 }
 
 void rpl_start_dao(struct ipv6_ctx *ipv6)
@@ -947,6 +941,7 @@ static void rpl_recv_dao_ack(struct ipv6_ctx *ipv6, const uint8_t *buf, size_t b
         .data_size = buf_len,
         .data = buf,
     };
+    int64_t rpl_unit_ms;
 
     parent = rpl_neigh_get_parent(ipv6, RPL_PATH_CTL_PREFERRED);
     if (!parent) {
@@ -979,6 +974,11 @@ static void rpl_recv_dao_ack(struct ipv6_ctx *ipv6, const uint8_t *buf, size_t b
         rpl_dao_txalg_failure(&ipv6->rpl.dao_txalg);
         return;
     }
+
+    rpl_unit_ms = ntohs(parent->rpl->config.lifetime_unit_s) * 1000;
+    // NOTE: 90% of the lifetime is arbitrary
+    timer_start_rel(&ipv6->timer_group, &ipv6->rpl.dao_refresh_timer,
+                    parent->rpl->config.lifetime_default * rpl_unit_ms * 90 / 100);
 
     SLIST_FOREACH(nce, &ipv6->neigh_cache, link) {
         if (!nce->rpl)
