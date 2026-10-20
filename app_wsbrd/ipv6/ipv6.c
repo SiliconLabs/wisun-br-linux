@@ -1023,13 +1023,20 @@ void ipv6_consider_forwarding_multicast_packet_to_lfn(buffer_t *buf, bool from_u
     }
 }
 
-static bool is_for_linux(uint8_t next_header, const uint8_t *data_ptr)
+static bool is_for_linux(uint8_t next_header, const uint8_t *buf, size_t buf_len)
 {
+    struct iobuf_read iobuf = {
+        .data = buf,
+        .data_size = buf_len,
+    };
+    uint8_t type;
+
     switch (next_header) {
     case IPV6_NH_IPV6:
         return false;
     case IPV6_NH_ICMPV6:
-        return data_ptr[0] != ICMPV6_TYPE_NS && data_ptr[0] != ICMPV6_TYPE_NA;
+        type = iobuf_pop_u8(&iobuf);
+        return type != ICMPV6_TYPE_NS && type != ICMPV6_TYPE_NA;
     default:
         return true;
     }
@@ -1210,14 +1217,14 @@ buffer_t *ipv6_forwarding_up(buffer_t *buf)
         if (!buf) {
             return NULL;
         }
-        if (is_for_linux(*nh_ptr, ptr))
+        if (is_for_linux(*nh_ptr, ptr, payload_length))
             return ipv6_tun_up(buf);
     } else { /* unicast */
         ipv6_refresh_neighbor_lifetime(buf, &ll_src);
 
         if (!for_us)
             return ipv6_consider_forwarding_unicast_packet(buf, cur);
-        if (is_for_linux(*nh_ptr, ptr))
+        if (is_for_linux(*nh_ptr, ptr, payload_length))
             return ipv6_tun_up(buf);
     }
 
