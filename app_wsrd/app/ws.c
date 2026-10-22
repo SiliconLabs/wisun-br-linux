@@ -480,8 +480,6 @@ void ws_check_gtkhash(struct wsrd *wsrd)
 
 static void ws_disable_lfn(struct wsrd *wsrd)
 {
-    struct ws_neigh *neigh, *tmp;
-
     if (wsrd->ws.lfn_version < 0) {
         BUG_ON(ws_neigh_lfn_count(&wsrd->ws.neigh_table));
         return;
@@ -493,9 +491,7 @@ static void ws_disable_lfn(struct wsrd *wsrd)
     if (ws_neigh_lfn_count(&wsrd->ws.neigh_table))
         WARN("disable LFN support");
 
-    SLIST_FOREACH_SAFE(neigh, &wsrd->ws.neigh_table.neigh_list, link, tmp)
-        if (neigh->node_role == WS_NR_ROLE_LFN)
-            ws_neigh_del(&wsrd->ws.neigh_table, &neigh->eui64);
+    ws_neigh_clean_lfn(&wsrd->ws.neigh_table);
 
     // TODO: Unregister LFN children with NA(EARO) and DAO No-Path
 }

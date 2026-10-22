@@ -120,6 +120,16 @@ void ws_neigh_clean(struct ws_neigh_table *table)
         ws_neigh_del(table, &neigh->eui64);
 }
 
+void ws_neigh_clean_lfn(struct ws_neigh_table *table)
+{
+    struct ws_neigh *neigh;
+    struct ws_neigh *tmp;
+
+    SLIST_FOREACH_SAFE(neigh, &table->neigh_list, link, tmp)
+        if (neigh->node_role == WS_NR_ROLE_LFN)
+            ws_neigh_del(table, &neigh->eui64);
+}
+
 size_t ws_neigh_get_neigh_count(struct ws_neigh_table *table)
 {
     return SLIST_SIZE(&table->neigh_list, link);

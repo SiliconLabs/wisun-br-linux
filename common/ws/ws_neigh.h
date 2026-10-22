@@ -135,6 +135,7 @@ struct ws_neigh *ws_neigh_get(const struct ws_neigh_table *table, const struct e
 
 void ws_neigh_del(struct ws_neigh_table *table, const struct eui64 *eui64);
 void ws_neigh_clean(struct ws_neigh_table *table);
+void ws_neigh_clean_lfn(struct ws_neigh_table *table);
 
 // Unicast Timing update
 void ws_neigh_ut_update(struct ws_neigh_fhss *fhss_data, uint24_t ufsi,
