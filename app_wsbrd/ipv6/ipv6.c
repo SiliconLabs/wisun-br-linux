@@ -1045,8 +1045,8 @@ static bool is_for_linux(uint8_t next_header, const uint8_t *buf, size_t buf_len
 static void ipv6_refresh_neighbor_lifetime(buffer_t *buf, const sockaddr_t *ll_src)
 {
     ipv6_neighbour_t *ipv6_neighbour = ipv6_neighbour_lookup(&buf->interface->ipv6_neighbour_cache, buf->src_sa.address);
+    struct ipv6_nd_opt_earo aro = { };
     struct ws_neigh *ws_neigh;
-    struct ipv6_nd_opt_earo aro;
     uint8_t eui64[8];
 
     if (ll_src->addr_type == ADDR_802_15_4_LONG)

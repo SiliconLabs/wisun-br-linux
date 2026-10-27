@@ -4,6 +4,9 @@
     occasionally be received twice by applications.
   - Automatically disable mode switch with a particular neighbor if
     transmissions keep failing.
+  - `wsbrd`: Fix uninitialized variable when refreshing child address
+    registration: the lifetime could accidentally be rounded down. In the worse
+    case, a round down to 0 would immediately delete the entry.
   - `wsbrd`: Allow ARIB regulation with FSK FEC: this config is valid as long
     as care is taken regarding packet sizes and TX budget restriction imposed
     by regulation.
