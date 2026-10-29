@@ -9,9 +9,17 @@ jobs:
     runs-on: silabs-internal
     if: github.repository_owner == 'SiliconLabsInternal'
     steps:
+      - name: Compute fetch depth
+        id: fetch-depth
+        env:
+          # NOTE: Pass as environment variable to prevent shell quoting issues.
+          commits: ${{ toJSON(github.event.commits) }}
+        run: |
+          commit_count=$(echo "$commits" | jq length)
+          echo "fetch-depth=$(($commit_count + 1))" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 100
+          fetch-depth: ${{ steps.fetch-depth.outputs.fetch-depth }}
       - name: Transition JIRA issues from Resolved to Available
         env:
           JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
