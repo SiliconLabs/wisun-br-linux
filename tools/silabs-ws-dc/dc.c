@@ -34,10 +34,10 @@
 #include "dc.h"
 
 /*
- * We send a NS every 50 seconds to maintain the link considering the session will
+ * We send a NS every 40 seconds to maintain the link considering the session will
  * be closed by the server after 60s with no communication.
  */
-#define DIRECT_CONNECT_SYNC_PERIOD_S 50
+#define DIRECT_CONNECT_SYNC_PERIOD_S 40
 #define DIRECT_CONNECT_NEIGH_LIFETIME_S 60
 
 #define DC_KEY_INDEX 8
