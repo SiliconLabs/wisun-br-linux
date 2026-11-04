@@ -31,6 +31,9 @@
   - `wsrd`: Honor Silicon Labs Child Metrics IE when selecting RPL parents:
     neighbors advertising a full child table are no longer considered as
     candidates.
+  - `silabs-ws-dc`: Retry failed link maintenance Neighbor Solicitations
+    before closing the connection: a single transmission failure no longer
+    drops the link.
 
 v2.10
 -------

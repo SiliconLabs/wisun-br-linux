@@ -30,6 +30,7 @@ struct dc {
     struct timer_entry disc_timer;
     struct timer_entry probe_timer;
     int probe_handle;
+    int probe_count;
 
     struct tun_ctx tun;
     struct lowpan_frag_ctx lowpan_frag;

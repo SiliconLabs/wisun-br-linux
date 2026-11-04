@@ -30,6 +30,7 @@
 #include "common/version.h"
 #include "common/pktbuf.h"
 #include "common/sl_ws.h"
+#include "common/rand.h"
 #include "common/bits.h"
 #include "common/mpx.h"
 #include "common/log.h"
@@ -117,27 +118,38 @@ void ws_on_probe_timer_timeout(struct timer_group *group, struct timer_entry *ti
 
     TRACE(TR_ICMP, "tx-icmp %-9s dst=%s", "ns", tr_ipv6(dst.s6_addr));
     handle = ws_send_ipv6(dc, &pktbuf, IPPROTO_ICMPV6, 255, &src, &dst);
-    if (handle >= 0)
+    if (handle >= 0) {
         dc->probe_handle = handle;
+        dc->probe_count++;
+    }
 
     pktbuf_free(&pktbuf);
 }
 
 static void ws_on_probe_done(struct dc *dc, int handle, bool success)
 {
+    int64_t retry_delay_ms;
+
     if (handle != dc->probe_handle)
         return;
+    dc->probe_handle = -1;
     if (success) {
-        dc->probe_handle = -1;
+        dc->probe_count = 0;
         return;
     }
 
     /*
-     * After 1 NS failure, we consider the link has been lost.
+     * After 3 consecutive NS failures, we consider the link has been lost.
      * This covers the case where the router has rebooted, but does not timeout because
      * we heard other frames from him (PAS, PCS, ...).
      */
-    ws_neigh_del(&dc->ws.neigh_table, &dc->cfg.target_eui64);
+    if (dc->probe_count >= 3) {
+        ws_neigh_del(&dc->ws.neigh_table, &dc->cfg.target_eui64);
+        return;
+    }
+
+    retry_delay_ms = randf_range(0, 5000); // Arbitrary
+    timer_start_rel(NULL, &dc->probe_timer, retry_delay_ms);
 }
 
 static void ws_recv_dca(struct dc *dc, struct ws_ind *ind)

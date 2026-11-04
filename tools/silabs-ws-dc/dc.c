@@ -122,6 +122,9 @@ static void dc_on_neigh_del(struct ws_neigh_table *table, struct ws_neigh *neigh
     dc_remove_target_route(dc);
     dc->ws.gak_index = 0;
     timer_stop(NULL, &dc->probe_timer);
+    // NOTE: will ensure we ignore the TX CNF of a probe in the RCP
+    dc->probe_handle = -1;
+    dc->probe_count = 0;
 }
 
 static void dc_auth_sendto_mac(struct auth_ctx *auth_ctx, uint8_t kmp_id, const void *pkt,
