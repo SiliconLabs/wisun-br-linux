@@ -288,7 +288,7 @@ void lowpan_adaptation_interface_init(int8_t interface_id)
 {
     fragmenter_interface_t *interface_ptr = zalloc(sizeof(fragmenter_interface_t));
 
-    lowpan_adaptation_interface_free(interface_id);
+    BUG_ON(lowpan_adaptation_interface_discover(interface_id));
 
     interface_ptr->interface_id = interface_id;
     interface_ptr->msduHandle = rand_get_8bit();
@@ -299,31 +299,6 @@ void lowpan_adaptation_interface_init(int8_t interface_id)
 
     ns_list_add_to_end(&fragmenter_interface_list, interface_ptr);
 }
-
-int8_t lowpan_adaptation_interface_free(int8_t interface_id)
-{
-    //Discover
-    fragmenter_interface_t *interface_ptr = lowpan_adaptation_interface_discover(interface_id);
-    if (!interface_ptr) {
-        return -1;
-    }
-
-    ns_list_remove(&fragmenter_interface_list, interface_ptr);
-    //free active tx process
-    lowpan_list_free(&interface_ptr->activeUnicastList, false);
-    interface_ptr->activeTxList_size = 0;
-    lowpan_active_buffer_state_reset(&interface_ptr->active_broadcast_tx_buf);
-
-    buffer_free_list(&interface_ptr->directTxQueue);
-    interface_ptr->directTxQueue_size = 0;
-    interface_ptr->directTxQueue_level = 0;
-    //Free Dynamic allocated entries
-    free(interface_ptr->fragment_indirect_tx_buffer);
-    free(interface_ptr);
-
-    return 0;
-}
-
 
 int8_t lowpan_adaptation_interface_reset(int8_t interface_id)
 {
