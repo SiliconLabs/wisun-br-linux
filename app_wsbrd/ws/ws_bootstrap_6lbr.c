@@ -254,7 +254,6 @@ void ws_bootstrap_6lbr_init(struct net_if *cur)
     struct wsbr_ctxt *ctxt = container_of(cur, struct wsbr_ctxt, net_if);
 
     ws_llc_reset(cur);
-    lowpan_adaptation_interface_reset(cur->id);
 
     //Init Packet congestion
     ws_bootstrap_packet_congestion_init(cur);

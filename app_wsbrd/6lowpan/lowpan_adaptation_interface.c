@@ -300,28 +300,6 @@ void lowpan_adaptation_interface_init(int8_t interface_id)
     ns_list_add_to_end(&fragmenter_interface_list, interface_ptr);
 }
 
-int8_t lowpan_adaptation_interface_reset(int8_t interface_id)
-{
-    //Discover
-    fragmenter_interface_t *interface_ptr = lowpan_adaptation_interface_discover(interface_id);
-    if (!interface_ptr) {
-        return -1;
-    }
-
-    //free active tx process
-    lowpan_list_free(&interface_ptr->activeUnicastList, false);
-    interface_ptr->activeTxList_size  = 0;
-    lowpan_active_buffer_state_reset(&interface_ptr->active_broadcast_tx_buf);
-    //Clean fragmented message flag
-    interface_ptr->fragmenter_active = false;
-
-    buffer_free_list(&interface_ptr->directTxQueue);
-    interface_ptr->directTxQueue_size = 0;
-    interface_ptr->directTxQueue_level = 0;
-
-    return 0;
-}
-
 static void lowpan_adaptation_mpx_data_confirm(const mpx_api_t *api, const struct mcps_data_cnf *data)
 {
     struct net_if *interface = lowpan_adaptation_network_interface_discover(api);
