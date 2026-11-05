@@ -181,9 +181,6 @@ buffer_t *buffer_get_minimal(uint16_t size);
 /** Free a buffer from the heap, and return NULL */
 buffer_t *buffer_free(buffer_t *buf);
 
-/** Free a linked buffer list from the heap */
-void buffer_free_list(buffer_list_t *list);
-
 /** Free any routing info in the buffer, returning the buffer pointer */
 buffer_t *buffer_free_route(buffer_t *buf);
 

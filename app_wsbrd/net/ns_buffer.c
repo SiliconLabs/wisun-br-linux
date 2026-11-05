@@ -142,14 +142,6 @@ buffer_t *buffer_free(buffer_t *buf)
     return NULL;
 }
 
-void buffer_free_list(buffer_list_t *list)
-{
-    ns_list_foreach_safe(buffer_t, buf, list) {
-        ns_list_remove(list, buf);
-        buffer_free(buf);
-    }
-}
-
 /* Prepare a buffer that came from a received packet for use as a new
  * transmission (eg ICMP error response). Kill fields which should not be
  * carried over. This is distinct from a packet we are forwarding.
