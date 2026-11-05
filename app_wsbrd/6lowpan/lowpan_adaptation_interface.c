@@ -262,28 +262,6 @@ static uint8_t lowpan_data_request_unique_handle_get(fragmenter_interface_t *int
 
 }
 
-static void lowpan_list_entry_free(fragmenter_tx_list_t *list, fragmenter_tx_entry_t *entry)
-{
-    ns_list_remove(list, entry);
-    if (entry->buf) {
-        buffer_free(entry->buf);
-    }
-    free(entry->fragmenter_buf);
-    free(entry);
-}
-
-static void lowpan_list_free(fragmenter_tx_list_t *list, bool fragment_buf_free)
-{
-    while (!ns_list_is_empty(list)) {
-        fragmenter_tx_entry_t *entry = ns_list_get_first(list);
-        if (!fragment_buf_free) {
-            //We can't free this pointer becuase it must be until interface is deleted
-            entry->fragmenter_buf = NULL;
-        }
-        lowpan_list_entry_free(list, entry);
-    }
-}
-
 void lowpan_adaptation_interface_init(int8_t interface_id)
 {
     fragmenter_interface_t *interface_ptr = zalloc(sizeof(fragmenter_interface_t));
