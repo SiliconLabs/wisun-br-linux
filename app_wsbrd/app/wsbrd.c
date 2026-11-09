@@ -73,9 +73,6 @@
 #include "tun.h"
 
 static void wsbr_handle_reset(struct rcp *rcp);
-static void wsbr_rpl_target_add(struct rpl_root *root, struct rpl_target *target);
-static void wsbr_rpl_target_del(struct rpl_root *root, struct rpl_target *target);
-static void wsbr_rpl_target_update(struct rpl_root *root, struct rpl_target *target);
 
 static void wsbr_on_gtk_change(struct auth_ctx *auth, uint8_t removed_mask, uint8_t installed_mask,
                                uint8_t activated_mask)
@@ -117,6 +114,47 @@ static void wsbr_on_gtk_change(struct auth_ctx *auth, uint8_t removed_mask, uint
 
     if (ctxt->config.enable_lfn != (bool)ws_gtkl(ctxt->auth.gtks + WS_GTK_COUNT, WS_LGTK_COUNT))
         WARN("enable_lfn mismatch between wsbrd and silabs-ws-auth");
+}
+
+static void wsbr_rpl_target_add(struct rpl_root *root, struct rpl_target *target)
+{
+    struct wsbr_ctxt *ctxt = container_of(root, struct wsbr_ctxt, net_if.rpl_root);
+
+    ipv6_neigh_add_proxy(&ctxt->net_if, (const struct in6_addr *)target->prefix);
+}
+
+static void wsbr_rpl_target_del(struct rpl_root *root, struct rpl_target *target)
+{
+    struct wsbr_ctxt *ctxt = container_of(root, struct wsbr_ctxt, net_if.rpl_root);
+
+    dbus_emit_change("Nodes");
+    dbus_emit_change("RoutingGraph");
+    if (!ipv6_route_lookup(&ctxt->net_if, target->prefix))
+        ipv6_neigh_del_proxy(&ctxt->net_if, (const struct in6_addr *)target->prefix);
+}
+
+static void wsbr_rpl_target_update(struct rpl_root *root, struct rpl_target *target)
+{
+    struct wsbr_ctxt *ctxt = container_of(root, struct wsbr_ctxt, net_if.rpl_root);
+    struct ipv6_neighbour *neigh;
+    bool is_neigh = false;
+
+    dbus_emit_change("Nodes");
+    dbus_emit_change("RoutingGraph");
+
+    /*
+     * HACK: Delete the neighbor cache entry in case the node did not
+     * remove itself. Otherwise routing will choose an "ARO route" instead
+     * of a "DAO route", which will fail until ARO expiration.
+     */
+    for (uint8_t i = 0; i < root->pcs + 1; i++)
+        if (IN6_ARE_ADDR_EQUAL(target->transits[i].parent, root->dodag_id))
+            is_neigh = true;
+    if (!is_neigh) {
+        neigh = ipv6_neighbour_lookup(&ctxt->net_if.ipv6_neighbour_cache, target->prefix);
+        if (neigh)
+            ipv6_neighbour_entry_remove(&ctxt->net_if.ipv6_neighbour_cache, neigh);
+    }
 }
 
 static void *wsbr_mpl_send(struct mpl_ctx *mpl, const void *buf, size_t buf_len)
@@ -227,47 +265,6 @@ struct wsbr_ctxt g_ctxt = {
     .net_if.ws_info.mngt.trickle_pc.debug_name = "pc",
     .net_if.ws_info.mngt.trickle_pc.on_transmit = ws_mngt_pc_send,
 };
-
-static void wsbr_rpl_target_add(struct rpl_root *root, struct rpl_target *target)
-{
-    struct wsbr_ctxt *ctxt = container_of(root, struct wsbr_ctxt, net_if.rpl_root);
-
-    ipv6_neigh_add_proxy(&ctxt->net_if, (const struct in6_addr *)target->prefix);
-}
-
-static void wsbr_rpl_target_del(struct rpl_root *root, struct rpl_target *target)
-{
-    struct wsbr_ctxt *ctxt = container_of(root, struct wsbr_ctxt, net_if.rpl_root);
-
-    dbus_emit_change("Nodes");
-    dbus_emit_change("RoutingGraph");
-    if (!ipv6_route_lookup(&ctxt->net_if, target->prefix))
-        ipv6_neigh_del_proxy(&ctxt->net_if, (const struct in6_addr *)target->prefix);
-}
-
-static void wsbr_rpl_target_update(struct rpl_root *root, struct rpl_target *target)
-{
-    struct wsbr_ctxt *ctxt = container_of(root, struct wsbr_ctxt, net_if.rpl_root);
-    struct ipv6_neighbour *neigh;
-    bool is_neigh = false;
-
-    dbus_emit_change("Nodes");
-    dbus_emit_change("RoutingGraph");
-
-    /*
-     * HACK: Delete the neighbor cache entry in case the node did not
-     * remove itself. Otherwise routing will choose an "ARO route" instead
-     * of a "DAO route", which will fail until ARO expiration.
-     */
-    for (uint8_t i = 0; i < root->pcs + 1; i++)
-        if (IN6_ARE_ADDR_EQUAL(target->transits[i].parent, root->dodag_id))
-            is_neigh = true;
-    if (!is_neigh) {
-        neigh = ipv6_neighbour_lookup(&ctxt->net_if.ipv6_neighbour_cache, target->prefix);
-        if (neigh)
-            ipv6_neighbour_entry_remove(&ctxt->net_if.ipv6_neighbour_cache, neigh);
-    }
-}
 
 static uint16_t wsbr_get_max_pan_size(uint8_t network_size)
 {
