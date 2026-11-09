@@ -10,6 +10,9 @@
   - `wsbrd`: Allow ARIB regulation with FSK FEC: this config is valid as long
     as care is taken regarding packet sizes and TX budget restriction imposed
     by regulation.
+  - `wsbrd`: Refuse RPL Transit Option with outdated Path Sequence compared to
+    NS(EARO) TID: such a DAO could previously cause deletion of the route to a
+    child LFN.
   - `wsbrd`: Fix DAO parsing with unsupported RPL options: a RPL Target
     Descriptor option could cause the parser to ignore following options.
   - `wsbrd`: Fix invalid PAN ID insertion in LTS frames.
