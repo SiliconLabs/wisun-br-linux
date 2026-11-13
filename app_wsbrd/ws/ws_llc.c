@@ -557,7 +557,7 @@ static void ws_llc_data_lfn_ind(struct net_if *net_if, const mcps_data_ind_t *da
         return;
     }
 
-    if (!data->DstAddrMode && !data->DSN_suppressed)
+    if (data->DstAddrMode == ADDR_802_15_4_LONG && !data->DSN_suppressed)
         duplicated = !ws_neigh_duplicate_packet_check(ws_neigh, data->DSN, data->hif.timestamp_us);
 
     if (!ws_wh_lutt_read(ie_ext->headerIeList, ie_ext->headerIeListLength, &ie_lutt))
