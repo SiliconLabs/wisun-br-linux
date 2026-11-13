@@ -2,6 +2,8 @@
     packet was reused, causing the first packet to be dropped as a duplicate.
   - Fix short time window to refuse duplicate frames: packets could
     occasionally be received twice by applications.
+  - Only consider unicast frames for de-duplication: receipt of a broadcast
+    frame could previously cause a unicast frame to be received twice.
   - Automatically disable mode switch with a particular neighbor if
     transmissions keep failing.
   - `wsbrd`: Fix uninitialized variable when refreshing child address
