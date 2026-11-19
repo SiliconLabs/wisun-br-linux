@@ -428,8 +428,13 @@ static int ipv6_nxthop(struct ipv6_ctx *ipv6,
      */
     nce = ipv6_neigh_get_from_gua(ipv6, dst);
     if (nce) {
+        if (rpl_is_parent(nce)) {
+            *nxthop = &nce->gua;
+            // NOTE: Request a tunnel header to refresh the ARO lifetime.
+            return IPV6_NXTHOP_RPL;
+        }
         etx = rpl_mrhof_etx(ipv6, nce);
-        if (ipv6_neigh_is_child(nce) || rpl_is_parent(nce) ||
+        if (ipv6_neigh_is_child(nce) ||
             ((!nce->rpl || timer_stopped(&nce->rpl->deny_timer)) &&
              (isnan(etx) || etx <= ipv6->rpl.mrhof.max_link_metric))) {
             *nxthop = &nce->gua;
