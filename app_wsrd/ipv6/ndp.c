@@ -582,9 +582,12 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
          *    the NS(EARO) issued by the LFN.
          * b. The maximum value of DAO path lifetime (254) * the Lifetime Unit
          *    from the latest receipt of the DODAG Configuration Option.
+         *   RFC 9010 9.2.2.
+         * In that operation, the Path Lifetime must be set to ensure that the
+         * path has a longer lifetime than the registration
          */
         rpl_unit_ms = ntohs(parent->rpl->config.lifetime_unit_s) * 1000;
-        lifetime_ms = MIN(lifetime_ms / rpl_unit_ms, 254) * rpl_unit_ms;
+        lifetime_ms = MIN(divup(lifetime_ms, rpl_unit_ms), 254) * rpl_unit_ms;
     }
 
     TRACE(TR_NEIGH_IPV6, "neigh-ipv6 aro %s set lifetime=%umin eui64=%s",
