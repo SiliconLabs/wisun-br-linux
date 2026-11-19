@@ -199,6 +199,7 @@ void rpl_update_parents(struct ipv6_ctx *ipv6)
     struct ipv6_neigh *parents_cur[RPL_PARENTS_MAX] = { };
     struct ipv6_neigh *parents_new[RPL_PARENTS_MAX] = { };
     int dtsn_old = ipv6->rpl.dtsn;
+    struct ipv6_neigh *nce;
     bool send_dao;
 
     rpl_get_parents(ipv6, parents_cur);
@@ -208,17 +209,35 @@ void rpl_update_parents(struct ipv6_ctx *ipv6)
     // NOTE: send DIO if our DagRank increased to reduce rank forwarding errors
     if (rpl_dag_rank_increased(ipv6))
         rpl_send_dio_mc(&ipv6->rpl.dio_trickle, &ipv6->timer_group);
-    if (!memcmp(parents_cur, parents_new, sizeof(parents_cur))) {
+
+    if (dtsn_old >= 0 && dtsn_old != ipv6->rpl.dtsn) {
+        /*
+         *   Wi-SUN FAN 1.1v12 6.2.3.1.6.6 DAO Trigger Sequence Number
+         * [...] the Router parent MUST also transmit to the Border Router a
+         * RPL DAO on behalf of each of its LFN child nodes.
+         *
+         * NOTE: NA(EARO) are sent on DAO-ACK, but this is not mandatory.
+         */
+        SLIST_FOREACH(nce, &ipv6->neigh_cache, link)
+            if (nce->tid >= 0)
+                nce->na_earo_pending = true;
+
         /*
          * NOTES:
          * - if the parent changed, a DAO will be sent later
          * - if dao_refresh_timer is stopped, a DAO will be sent after all ns(aro)
          *   have been sent and acked
          */
-        if (dtsn_old != -1 && dtsn_old != ipv6->rpl.dtsn && !timer_stopped(&ipv6->rpl.dao_refresh_timer))
+        if (!memcmp(parents_cur, parents_new, sizeof(parents_cur)) &&
+            !timer_stopped(&ipv6->rpl.dao_refresh_timer)) {
+            rfc8415_txalg_stop(&ipv6->rpl.dao_txalg);
             rpl_start_dao(ipv6);
-        return;
+        }
     }
+
+    if (!memcmp(parents_cur, parents_new, sizeof(parents_cur)))
+        return;
+
     if (parents_cur[0] != parents_new[0]) {
         dbus_emit_change("PrimaryParent");
         if (parents_new[0] && !parents_cur[0]) {
