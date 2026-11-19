@@ -61,9 +61,12 @@ void nd_update_registration(struct net_if *cur_interface, ipv6_neighbour_t *neig
          * 3.a. In the case where the parent is a Border Router [...] The
          *      Registration Lifetime field MUST be set to the Path Lifetime
          *      described in step 2.a.ii
+         *   RFC 9010 9.2.2.
+         * In that operation, the Path Lifetime must be set to ensure that the
+         * path has a longer lifetime than the registration
          */
         if (aro->t && aro->p == NDP_ADDR_TYPE_UNICAST)
-            neigh->lifetime_s = MIN(neigh->lifetime_s / rpl_unit_s, 254) * rpl_unit_s;
+            neigh->lifetime_s = MIN(divup(neigh->lifetime_s, rpl_unit_s), 254) * rpl_unit_s;
 
         if (!IN6_IS_ADDR_MULTICAST(neigh->ip_address)) {
             ipv6_route_add_aro(cur_interface, neigh);
