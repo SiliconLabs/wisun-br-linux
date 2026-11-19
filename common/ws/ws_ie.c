@@ -825,8 +825,9 @@ bool ws_wh_lbc_read(const uint8_t *data, uint16_t length, struct ws_lbc_ie *lbc_
     return !ie_buf.err;
 }
 
-bool ws_wh_wide_ies_read(struct ws_ie_list *list, const uint8_t *data,
-                         uint16_t length, uint16_t frame_type_mask)
+static bool ws_wh_wide_ies_read(struct ws_ie_list *list, const uint8_t *data,
+                                uint16_t length, uint16_t frame_type_mask,
+                                bool (*is_wide)(enum ws_ie_type type, uint8_t id))
 {
     const uint8_t *end = data + length;
     struct iobuf_read wh_content;
@@ -837,14 +838,25 @@ bool ws_wh_wide_ies_read(struct ws_ie_list *list, const uint8_t *data,
         subid = iobuf_pop_u8(&wh_content);
         if (wh_content.err)
             return false;
-        if (ws_ie_is_pan_wide(WS_IE_TYPE_HEADER, subid) ||
-            ws_ie_is_ffn_wide(WS_IE_TYPE_HEADER, subid))
+        if (is_wide(WS_IE_TYPE_HEADER, subid))
             ws_ie_list_update(list, WS_IE_TYPE_HEADER, subid, iobuf_ptr(&wh_content),
                                 iobuf_remaining_size(&wh_content), frame_type_mask);
         length -= wh_content.data + wh_content.data_size - data;
         data = wh_content.data + wh_content.data_size;
     } while (data < end);
     return true;
+}
+
+bool ws_wh_pan_wide_ies_read(struct ws_ie_list *list, const uint8_t *data,
+                             uint16_t length, uint16_t frame_type_mask)
+{
+    return ws_wh_wide_ies_read(list, data, length, frame_type_mask, ws_ie_is_pan_wide);
+}
+
+bool ws_wh_ffn_wide_ies_read(struct ws_ie_list *list, const uint8_t *data,
+                             uint16_t length, uint16_t frame_type_mask)
+{
+    return ws_wh_wide_ies_read(list, data, length, frame_type_mask, ws_ie_is_ffn_wide);
 }
 
 static void ws_channel_plan_read(struct iobuf_read *ie_buf, struct ws_generic_channel_info *chan_info)
@@ -1123,8 +1135,9 @@ bool ws_wp_nested_jm_read(const uint8_t *data, uint16_t length, struct ws_jm_ie 
     return !ie_buf.err;
 }
 
-bool ws_wp_nested_wide_ies_read(struct ws_ie_list *list, const uint8_t *data,
-                                uint16_t length, uint16_t frame_type_mask)
+static bool ws_wp_nested_wide_ies_read(struct ws_ie_list *list, const uint8_t *data,
+                                       uint16_t length, uint16_t frame_type_mask,
+                                       bool (*is_wide)(enum ws_ie_type type, uint8_t id))
 {
     uint16_t len_mask, id_mask, ie_hdr;
     struct iobuf_read input = {
@@ -1151,9 +1164,20 @@ bool ws_wp_nested_wide_ies_read(struct ws_ie_list *list, const uint8_t *data,
         ie_content = iobuf_pop_data_ptr(&input, ie_len);
         if (!ie_content)
             return false;
-        if (ws_ie_is_pan_wide(ie_is_long ? WS_IE_TYPE_NESTED_LONG : WS_IE_TYPE_NESTED_SHORT, ie_id) ||
-            ws_ie_is_ffn_wide(ie_is_long ? WS_IE_TYPE_NESTED_LONG : WS_IE_TYPE_NESTED_SHORT, ie_id))
+        if (is_wide(ie_is_long ? WS_IE_TYPE_NESTED_LONG : WS_IE_TYPE_NESTED_SHORT, ie_id))
             ws_ie_list_update(list, WS_IE_TYPE_NESTED_SHORT, ie_id, ie_content, ie_len, frame_type_mask);
     }
     return true;
+}
+
+bool ws_wp_nested_pan_wide_ies_read(struct ws_ie_list *list, const uint8_t *data,
+                                    uint16_t length, uint16_t frame_type_mask)
+{
+    return ws_wp_nested_wide_ies_read(list, data, length, frame_type_mask, ws_ie_is_pan_wide);
+}
+
+bool ws_wp_nested_ffn_wide_ies_read(struct ws_ie_list *list, const uint8_t *data,
+                                    uint16_t length, uint16_t frame_type_mask)
+{
+    return ws_wp_nested_wide_ies_read(list, data, length, frame_type_mask, ws_ie_is_ffn_wide);
 }

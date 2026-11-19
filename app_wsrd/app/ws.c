@@ -617,10 +617,22 @@ static void ws_pan_version_update(struct wsrd *wsrd, const struct ws_ind *ind,
         ws_check_gtkhash(wsrd);
 
     ws_ie_list_clear(&wsrd->ws.ie_list);
-    ws_wh_wide_ies_read(&wsrd->ws.ie_list, ind->ie_hdr.data, ind->ie_hdr.data_size,
-                        BIT(WS_FT_PC) | BIT(WS_FT_LPC));
-    ws_wp_nested_wide_ies_read(&wsrd->ws.ie_list, ind->ie_wp.data, ind->ie_wp.data_size,
-                               BIT(WS_FT_PC) | BIT(WS_FT_LPC));
+    ws_wh_pan_wide_ies_read(&wsrd->ws.ie_list,
+                            ind->ie_hdr.data,
+                            ind->ie_hdr.data_size,
+                            BIT(WS_FT_PC) | BIT(WS_FT_LPC));
+    ws_wh_ffn_wide_ies_read(&wsrd->ws.ie_list,
+                            ind->ie_hdr.data,
+                            ind->ie_hdr.data_size,
+                            BIT(WS_FT_PC));
+    ws_wp_nested_pan_wide_ies_read(&wsrd->ws.ie_list,
+                                   ind->ie_wp.data,
+                                   ind->ie_wp.data_size,
+                                   BIT(WS_FT_PC) | BIT(WS_FT_LPC));
+    ws_wp_nested_ffn_wide_ies_read(&wsrd->ws.ie_list,
+                                   ind->ie_wp.data,
+                                   ind->ie_wp.data_size,
+                                   BIT(WS_FT_PC));
 
     join_state_transition(wsrd, WSRD_EVENT_PC_RX);
 }
