@@ -210,8 +210,8 @@ static void supp_gtk_expiration_timer_timeout(struct timer_group *group, struct 
     supp->on_gtk_change(supp, NULL, 0, slot + 1);
     ws_gtk_clear(group, gtk);
     supp_storage_store(supp, true);
-    for (int i = offset; i < count; i++)
-        if (ws_gtk_installed(&supp->gtks[i]))
+    for (int i = 0; i < count; i++)
+        if (ws_gtk_installed(&supp->gtks[i + offset]))
             return;
     TRACE(TR_SECURITY, "sec: no more %s installed", slot >= WS_GTK_COUNT ? "LGTK" : "GTK");
     // TODO: remove when LFNs are supported
