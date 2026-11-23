@@ -971,7 +971,14 @@ static void rpl_recv_dao_ack(struct ipv6_ctx *ipv6, const uint8_t *buf, size_t b
     }
     rfc8415_txalg_stop(&ipv6->rpl.dao_txalg);
     if (dao_ack->status & RPL_MASK_STATUS_U) {
-        rpl_dao_txalg_failure(&ipv6->rpl.dao_txalg);
+        if (SLIST_FIND(nce, &ipv6->neigh_cache, link,
+                       nce->tid >= 0 && nce->na_earo_pending)) {
+            rpl_proxy_dao_ack(ipv6, dao_ack);
+            // NOTE: The DAO failure may have been caused by a LFN target.
+            rpl_start_dao(ipv6);
+        } else {
+            rpl_dao_txalg_failure(&ipv6->rpl.dao_txalg);
+        }
         return;
     }
 
