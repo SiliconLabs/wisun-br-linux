@@ -456,7 +456,7 @@ static void rpl_proxy_dao_ack(struct ipv6_ctx *ipv6,
                               const struct rpl_dao_ack *dao_ack)
 {
     struct ndp_opt_earo earo = { };
-    struct ipv6_neigh *nce;
+    struct ipv6_neigh *nce, *tmp;
 
     earo.flags |= NDP_MASK_ARO_T;
     if (dao_ack) {
@@ -483,7 +483,7 @@ static void rpl_proxy_dao_ack(struct ipv6_ctx *ipv6,
         earo.status = NDP_ARO_STATUS_SUCCESS;
     }
 
-    SLIST_FOREACH(nce, &ipv6->neigh_cache, link) {
+    SLIST_FOREACH_SAFE(nce, &ipv6->neigh_cache, link, tmp) {
         if (nce->tid < 0 || !nce->na_earo_pending)
             continue;
 
@@ -492,8 +492,12 @@ static void rpl_proxy_dao_ack(struct ipv6_ctx *ipv6,
         earo.eui64 = nce->eui64.be64;
         ipv6_send_na_aro(ipv6, &nce->gua, &earo);
 
-        if (dao_ack && !(dao_ack->status & RPL_MASK_STATUS_U))
-            nce->na_earo_pending = false;
+        if (dao_ack) {
+            if (dao_ack->status & RPL_MASK_STATUS_U)
+                ipv6_neigh_del(ipv6, nce);
+            else
+                nce->na_earo_pending = false;
+        }
     }
 }
 
