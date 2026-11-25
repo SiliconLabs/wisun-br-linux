@@ -2,10 +2,19 @@ import conan
 import os
 
 class WisunLinuxSimuConan(conan.ConanFile):
-    requires = (
-        'wisun/[>=2.10, include_prerelease]@silabs',
-        'wisun_internal/[>=2.10, include_prerelease]@silabs',
-    )
+    user = 'silabs'
+
+    def requirements(self):
+        requires = (
+            'wisun/[>=2.10, include_prerelease]',
+            'wisun_internal/[>=2.10, include_prerelease]',
+        )
+        # HACK: Use the --user and --channel arguments to adjust requirements.
+        requires = (f'{r}@{self.user}' for r in requires)
+        if self.channel:
+            requires = (f'{r}/{self.channel}' for r in requires)
+        for r in requires:
+            self.requires(r)
 
     def generate(self):
         '''
