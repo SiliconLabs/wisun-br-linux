@@ -190,6 +190,7 @@ static void auth_gtk_activation_timer_timeout(struct timer_group *group, struct 
     struct auth_ctx *auth = container_of(group, struct auth_ctx, timer_group);
 
     gtk_group->slot_active = auth_gtk_slot_next(gtk_group->slot_active);
+    BUG_ON(!ws_gtk_installed(&auth->gtks[gtk_group->slot_active]));
     auth_activate_next_gtk(auth, gtk_group);
     if (auth->on_gtk_change)
         auth->on_gtk_change(auth, 0, 0, BIT(gtk_group->slot_active));
