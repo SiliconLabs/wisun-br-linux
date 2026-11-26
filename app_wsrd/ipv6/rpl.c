@@ -216,11 +216,12 @@ void rpl_update_parents(struct ipv6_ctx *ipv6)
          * [...] the Router parent MUST also transmit to the Border Router a
          * RPL DAO on behalf of each of its LFN child nodes.
          *
-         * NOTE: NA(EARO) are sent on DAO-ACK, but this is not mandatory.
+         * NOTE: NA(EARO) is ommited on DAO-ACK success to prevent the LFN from
+         * assuming that its lifetime has been refreshed by the parent.
          */
         SLIST_FOREACH(nce, &ipv6->neigh_cache, link)
             if (nce->tid >= 0)
-                nce->na_earo_pending = true;
+                nce->dao_ack_pending = true;
 
         /*
          * NOTES:
@@ -503,7 +504,22 @@ static void rpl_proxy_dao_ack(struct ipv6_ctx *ipv6,
     }
 
     SLIST_FOREACH_SAFE(nce, &ipv6->neigh_cache, link, tmp) {
-        if (nce->tid < 0 || !nce->na_earo_pending)
+        if (nce->tid < 0 || !nce->dao_ack_pending)
+            continue;
+
+        if (dao_ack)
+            nce->dao_ack_pending = false;
+
+        if (!dao_ack || dao_ack->status & RPL_MASK_STATUS_U) {
+            /*
+             * NOTE: Request transmission of a NA(EARO) on failure. If NA(EARO)
+             * status=0 R=0 is emitted, this also requests a following NA(EARO)
+             * status=0 R=1 on later success.
+             */
+            nce->na_earo_pending = true;
+        }
+
+        if (!nce->na_earo_pending)
             continue;
 
         earo.tid = nce->tid;
@@ -613,7 +629,7 @@ static void rpl_send_dao(struct ipv6_ctx *ipv6, int flags)
                 continue;
 
             if (( (flags & RPL_DAO_NO_PATH) && timer_duration_ms(&nce->aro_lifetime) && !unreg_all) ||
-                (!(flags & RPL_DAO_NO_PATH) && !nce->na_earo_pending))
+                (!(flags & RPL_DAO_NO_PATH) && !nce->dao_ack_pending))
                 continue;
 
             memset(&target, 0, sizeof(target));
@@ -995,7 +1011,7 @@ static void rpl_recv_dao_ack(struct ipv6_ctx *ipv6, const uint8_t *buf, size_t b
     rfc8415_txalg_stop(&ipv6->rpl.dao_txalg);
     if (dao_ack->status & RPL_MASK_STATUS_U) {
         if (SLIST_FIND(nce, &ipv6->neigh_cache, link,
-                       nce->tid >= 0 && nce->na_earo_pending)) {
+                       nce->tid >= 0 && nce->dao_ack_pending)) {
             rpl_proxy_dao_ack(ipv6, dao_ack);
             // NOTE: The DAO failure may have been caused by a LFN target.
             rpl_start_dao(ipv6);

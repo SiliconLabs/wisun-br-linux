@@ -618,11 +618,13 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
         nce->tid = aro.tid;
         if (aro.lifetime_minutes) {
             // NOTE: Make sure that the LFN is included in the latest DAO
-            if (!nce->na_earo_pending && !rfc8415_txalg_stopped(&ipv6->rpl.dao_txalg))
+            if (!nce->dao_ack_pending && !rfc8415_txalg_stopped(&ipv6->rpl.dao_txalg))
                 rfc8415_txalg_stop(&ipv6->rpl.dao_txalg);
+            nce->dao_ack_pending = true;
             nce->na_earo_pending = true;
             rpl_start_dao(ipv6);
         } else {
+            nce->dao_ack_pending = false;
             nce->na_earo_pending = false;
             rpl_proxy_dao_no_path(ipv6);
             ipv6_send_na_aro(ipv6, ns_target, &aro);
@@ -630,6 +632,7 @@ static int ipv6_recv_ns_aro(struct ipv6_ctx *ipv6,
     } else {
         WARN_ON(nce->tid >= 0, "recv ns(aro) after ns(earo)");
         nce->tid = -1;
+        nce->dao_ack_pending = false;
         nce->na_earo_pending = false;
     }
 

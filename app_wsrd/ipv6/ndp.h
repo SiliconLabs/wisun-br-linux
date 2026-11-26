@@ -86,6 +86,7 @@ struct ipv6_neigh {
     bool ns_has_aro;
 
     int tid; // -1 if not set
+    bool dao_ack_pending;
     bool na_earo_pending;
 
     struct rpl_neigh *rpl;
