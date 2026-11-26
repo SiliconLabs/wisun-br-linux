@@ -8,7 +8,8 @@
     transmissions keep failing.
   - `wsbrd`: Fix loading of network key after reboot when LFN support was
     disabled: previously the Border Router would repeatedly try to activate a
-    LGTK that is not installed.
+    LGTK that is not installed. If LFN support is enabled after reboot, a new
+    LGTK is now installed.
   - `wsbrd`: Fix uninitialized variable when refreshing child address
     registration: the lifetime could accidentally be rounded down. In the worse
     case, a round down to 0 would immediately delete the entry.

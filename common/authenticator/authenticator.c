@@ -712,6 +712,17 @@ void auth_start(struct auth_ctx *auth, const struct eui64 *eui64, bool enable_lf
     if (auth_storage_load(auth)) {
         if (memzcmp(auth->cfg->gtk_init, sizeof(auth->cfg->gtk_init)))
             FATAL(1, "cannot hardcode (l)gtk value while loading previous authenticator context from storage");
+
+        // NOTE: Install new LGTK if LFN support was not enabled previously.
+        if (enable_lfn && !ws_gtkl(auth->gtks + WS_GTK_COUNT, WS_LGTK_COUNT)) {
+            auth_install_gtk(auth, &auth->lgtk_group, auth->lgtk_group.slot_active, NULL);
+            installed_mask |= BIT(auth->lgtk_group.slot_active);
+            auth_activate_next_gtk(auth, &auth->lgtk_group);
+            activated_mask |= BIT(auth->lgtk_group.slot_active);
+            if (auth->on_gtk_change)
+                auth->on_gtk_change(auth, 0, installed_mask, activated_mask);
+        }
+
         auth_storage_store_keys(auth, true);
         return;
     }
