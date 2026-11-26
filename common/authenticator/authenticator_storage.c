@@ -62,15 +62,17 @@ static void auth_storage_load_group(struct auth_ctx *auth, struct auth_gtk_group
         }
     }
 
-    if (now_ms > next_activation_ts_ms - storage_offset_ms) {
-        WARN("sec: next %s activation missed, activating new key", tr_gtk);
-        gtk_group->slot_active = auth_gtk_slot_next(gtk_group->slot_active);
-        auth_activate_next_gtk(auth, gtk_group);
-    } else {
-        timer_start_abs(&auth->timer_group, &gtk_group->activation_timer,
-                        next_activation_ts_ms - storage_offset_ms);
-        TRACE(TR_SECURITY, "sec: next %s activation=%"PRIu64, tr_gtk,
-              gtk_group->activation_timer.expire_ms / 1000);
+    if (next_activation_ts_ms) {
+        if (now_ms > next_activation_ts_ms - storage_offset_ms) {
+            WARN("sec: next %s activation missed, activating new key", tr_gtk);
+            gtk_group->slot_active = auth_gtk_slot_next(gtk_group->slot_active);
+            auth_activate_next_gtk(auth, gtk_group);
+        } else {
+            timer_start_abs(&auth->timer_group, &gtk_group->activation_timer,
+                            next_activation_ts_ms - storage_offset_ms);
+            TRACE(TR_SECURITY, "sec: next %s activation=%"PRIu64, tr_gtk,
+                  gtk_group->activation_timer.expire_ms / 1000);
+        }
     }
 }
 
@@ -175,6 +177,10 @@ static bool auth_storage_load_keys(struct auth_ctx *auth)
 
     auth_storage_load_gtks(auth, gtks_expiration_ts_ms);
     auth_storage_load_group(auth, gtk_group, next_gtk_installation_ts_ms, next_gtk_activation_ts_ms);
+    // NOTE: Old versions can write lgtk.next_activation_timestamp_ms without any LGTK.
+    if (next_lgtk_activation_ts_ms &&
+        !ws_gtkl(auth->gtks + WS_GTK_COUNT, WS_LGTK_COUNT))
+        next_lgtk_activation_ts_ms = 0;
     auth_storage_load_group(auth, lgtk_group, next_lgtk_installation_ts_ms, next_lgtk_activation_ts_ms);
 
     for (int i = 0; i < ARRAY_SIZE(auth->gtks); i++)

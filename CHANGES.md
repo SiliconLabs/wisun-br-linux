@@ -6,6 +6,9 @@
     frame could previously cause a unicast frame to be received twice.
   - Automatically disable mode switch with a particular neighbor if
     transmissions keep failing.
+  - `wsbrd`: Fix loading of network key after reboot when LFN support was
+    disabled: previously the Border Router would repeatedly try to activate a
+    LGTK that is not installed.
   - `wsbrd`: Fix uninitialized variable when refreshing child address
     registration: the lifetime could accidentally be rounded down. In the worse
     case, a round down to 0 would immediately delete the entry.
