@@ -345,18 +345,20 @@ void auth_storage_store_keys(const struct auth_ctx *auth, bool force_write)
     fprintf(info->file, "#pmk.lifetime_s = %d\n", auth->cfg->ffn.pmk_lifetime_s);
     fprintf(info->file, "#ptk.lifetime_s = %d\n\n", auth->cfg->ffn.ptk_lifetime_s);
 
-    fprintf(info->file, "lgtk.active_slot = %u\n", auth->lgtk_group.slot_active - WS_GTK_COUNT);
-    if (!timer_stopped(&auth->lgtk_group.install_timer))
-        fprintf(info->file, "lgtk.next_installation_timestamp_ms = %"PRIu64"\n",
-                auth->lgtk_group.install_timer.expire_ms + storage_offset_ms);
-    fprintf(info->file, "lgtk.next_activation_timestamp_ms = %"PRIu64"\n",
-            auth->lgtk_group.activation_timer.expire_ms + storage_offset_ms);
-    fprintf(info->file, "# For information:\n");
-    fprintf(info->file, "#lgtk.expire_offset_s = %d\n", auth->cfg->lfn.gtk_expire_offset_s);
-    fprintf(info->file, "#lgtk.new_install_required = %d\n", auth->cfg->lfn.gtk_new_install_required);
-    fprintf(info->file, "#lgtk.new_activation_time = %d\n", auth->cfg->lfn.gtk_new_activation_time);
-    fprintf(info->file, "#lpmk.lifetime_s = %d\n", auth->cfg->lfn.pmk_lifetime_s);
-    fprintf(info->file, "#lptk.lifetime_s = %d\n", auth->cfg->lfn.ptk_lifetime_s);
+    if (ws_gtkl(auth->gtks + WS_GTK_COUNT, WS_LGTK_COUNT)) {
+        fprintf(info->file, "lgtk.active_slot = %u\n", auth->lgtk_group.slot_active - WS_GTK_COUNT);
+        if (!timer_stopped(&auth->lgtk_group.install_timer))
+            fprintf(info->file, "lgtk.next_installation_timestamp_ms = %"PRIu64"\n",
+                    auth->lgtk_group.install_timer.expire_ms + storage_offset_ms);
+        fprintf(info->file, "lgtk.next_activation_timestamp_ms = %"PRIu64"\n",
+                auth->lgtk_group.activation_timer.expire_ms + storage_offset_ms);
+        fprintf(info->file, "# For information:\n");
+        fprintf(info->file, "#lgtk.expire_offset_s = %d\n", auth->cfg->lfn.gtk_expire_offset_s);
+        fprintf(info->file, "#lgtk.new_install_required = %d\n", auth->cfg->lfn.gtk_new_install_required);
+        fprintf(info->file, "#lgtk.new_activation_time = %d\n", auth->cfg->lfn.gtk_new_activation_time);
+        fprintf(info->file, "#lpmk.lifetime_s = %d\n", auth->cfg->lfn.pmk_lifetime_s);
+        fprintf(info->file, "#lptk.lifetime_s = %d\n", auth->cfg->lfn.ptk_lifetime_s);
+    }
 
     for (uint8_t i = 0; i < ARRAY_SIZE(auth->gtks); i++) {
         if (!ws_gtk_installed(&auth->gtks[i]))
