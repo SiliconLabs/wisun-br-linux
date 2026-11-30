@@ -1,9 +1,15 @@
-  - Fix short time window to refuse duplicate frames: packets could
-    occasionally be received twice by applications.
+v2.11
+-------
+  - Update MbedTLS requirement: support MbedTLS 4, and require at least 3.6.
+  - Update netlink library for kernel network configuration: support
+    (libmnl)[mnl] to interact with newer kernel features. (libnl)[nl] support
+    will be removed in the future.
   - Only consider unicast frames for de-duplication: receipt of a broadcast
     frame could previously cause a unicast frame to be received twice.
   - Automatically disable mode switch with a particular neighbor if
     transmissions keep failing.
+  - `wsbrd`: Support packet prioritatization to improve (re)connection times in
+    big networks: DAO-ACK packets and DHCP replies are sent in priority.
   - `wsbrd`: Fix loading of network key after reboot when LFN support was
     disabled: previously the Border Router would repeatedly try to activate a
     LGTK that is not installed. If LFN support is enabled after reboot, a new
@@ -21,6 +27,16 @@
     Descriptor option could cause the parser to ignore following options.
   - `wsbrd`: `allowed_channels` is no longer applied to broadcast when not in
     single channel mode.
+  - `wsbrd`: Prevent inclusion of a State attribute in RADIUS Access-Request
+    packets for a new authentication request: some servers drop such packets.
+  - `wsrd`: LFN parenting support:
+    * Discovery, EAPoL and DHCP relay, RPL proxy registration.
+    * Multicast subscription and packet forwarding.
+    * Frequency hopping schedule optimization using LTO-IE to prevent
+      collisions.
+  - `wsrd`: Mode switch transmission support using the `SetLinkModeSwitch`
+    D-Bus method.
+  - `wsrd`: Queue packets in host instead of dropping when RCP is crowded.
   - `wsrd`: Leave operational state when current parents become unreachable:
     previously new parents may be immediately selected, causing a transition
     period without any valid routing state.
@@ -30,6 +46,9 @@
   - `silabs-ws-dc`: Retry failed link maintenance Neighbor Solicitations
     before closing the connection: a single transmission failure no longer
     drops the link.
+
+[mnl]: https://www.netfilter.org/projects/libmnl/index.html
+[nl]: https://github.com/thom311/libnl
 
 v2.10.3
 -------
