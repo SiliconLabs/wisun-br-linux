@@ -131,12 +131,11 @@ void ws_start_lfn_bc(struct wsrd *wsrd)
 {
     if (wsrd->ws.fhss.lfn_bc_interval ||
         !version_older_than(wsrd->ws.rcp.version_api, 2, 20, 0)) {
-        // NOTE: Use same BSI as for FFN broadcast.
-        // NOTE: Use unicast mask for local exclusion and to reuse LCP-IE.
+        // NOTE: Use same BSI and channel mask as for FFN broadcast.
         rcp_set_fhss_lfn_bc(&wsrd->ws.rcp,
                             wsrd->ws.fhss.lfn_bc_interval,
                             wsrd->ws.fhss.bsi,
-                            wsrd->ws.fhss.uc_chan_mask);
+                            wsrd->ws.fhss.bc_chan_mask);
     }
 
     timer_stop(NULL, &wsrd->lts_timer);
@@ -149,7 +148,7 @@ void ws_start_lfn_bc(struct wsrd *wsrd)
 void ws_stop_lfn_bc(struct wsrd *wsrd)
 {
     if (!version_older_than(wsrd->ws.rcp.version_api, 2, 20, 0))
-        rcp_set_fhss_lfn_bc(&wsrd->ws.rcp, 0, 0, wsrd->ws.fhss.uc_chan_mask);
+        rcp_set_fhss_lfn_bc(&wsrd->ws.rcp, 0, 0, wsrd->ws.fhss.bc_chan_mask);
 
     timer_stop(NULL, &wsrd->lts_timer);
 }
