@@ -205,7 +205,8 @@ static inline bool ws_wp_ie_is_empty(const struct wp_ie_list *wp_ies)
           || wp_ies->gtkhash
           || wp_ies->lgtkhash
           || wp_ies->lfnver
-          || wp_ies->lcp
+          || wp_ies->lcp_flus
+          || wp_ies->lcp_lbs
           || wp_ies->lbats
           || wp_ies->pom);
 }
@@ -980,9 +981,11 @@ static void ws_llc_prepare_ie(llc_data_base_t *base, llc_message_t *msg,
         ws_wh_lbt_write(&msg->ie_buf_header);
     if (wh_ies->nr)
         ws_wh_nr_write(&msg->ie_buf_header, WS_NR_ROLE_BR);
+    BUG_ON(wh_ies->flus != wp_ies->lcp_flus);
     if (wh_ies->flus)
         // Only a single chan plan tag is supported. (0)
         ws_wh_flus_write(&msg->ie_buf_header, info->fhss_config.uc_dwell_interval, 0);
+    BUG_ON(wh_ies->lbs != wp_ies->lcp_lbs);
     if (wh_ies->lbs)
         // Only a single chan plan tag is supported. (0)
         // TODO: use a separate LFN BSI
@@ -1038,7 +1041,7 @@ static void ws_llc_prepare_ie(llc_data_base_t *base, llc_message_t *msg,
         }
         if (wp_ies->pom)
             ws_wp_nested_pom_write(&msg->ie_buf_payload, info->phy_config.phy_op_modes, true);
-        if (wp_ies->lcp)
+        if (wp_ies->lcp_flus || wp_ies->lcp_lbs)
             // Only unicast schedule using tag 0 is supported
             ws_wp_nested_lcp_write(&msg->ie_buf_payload, 0, &info->fhss_config);
         if (wp_ies->lfnver)

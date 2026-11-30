@@ -60,7 +60,8 @@ struct wp_ie_list {
     bool gtkhash;
     bool lgtkhash;
     bool lfnver;
-    bool lcp;
+    bool lcp_flus;
+    bool lcp_lbs;
     bool lbats;
     bool pom;
     bool jm;
