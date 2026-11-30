@@ -214,6 +214,12 @@ struct ws_generic_channel_info {
     } excluded_channels;
 };
 
+// Implementation defined LCP-IE tag.
+enum {
+    WS_LCP_TAG_FLUS = 0,
+    WS_LCP_TAG_LBS  = 1,
+};
+
 struct ws_lcp_ie {
     uint8_t lfn_channel_plan_tag;
     struct ws_generic_channel_info chan_plan;

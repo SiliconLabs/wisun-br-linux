@@ -553,7 +553,7 @@ void ws_wp_nested_lcp_write(struct iobuf_write *buf, uint8_t tag,
 
     offset = ieee802154_ie_push_nested(buf, WS_WPIE_LCP, true);
     iobuf_push_u8(buf, tag);
-    ws_wp_schedule_write(buf, fhss_config, true); // Write unicast schedule
+    ws_wp_schedule_write(buf, fhss_config, tag == WS_LCP_TAG_FLUS);
     ieee802154_ie_fill_len_nested(buf, offset, true);
 }
 

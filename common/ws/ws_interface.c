@@ -130,11 +130,12 @@ static void ws_write_ies(struct ws_ctx *ws, struct iobuf_write *iobuf,
         ws_wh_nr_write(iobuf, WS_NR_ROLE_ROUTER);
     BUG_ON(wh_ies->flus != wp_ies->lcp_flus);
     if (wh_ies->flus)
-        ws_wh_flus_write(iobuf, ws->fhss.uc_dwell_interval, 0);
+        ws_wh_flus_write(iobuf, ws->fhss.uc_dwell_interval, WS_LCP_TAG_FLUS);
     BUG_ON(wh_ies->lbs != wp_ies->lcp_lbs);
     if (wh_ies->lbs)
-        ws_wh_lbs_write(iobuf, ws->fhss.lfn_bc_interval, ws->fhss.bsi, 0,
-                        ws->fhss.lfn_bc_sync_period);
+        // HACK: Re-use unicast LCP-IE for LFN broadcast.
+        ws_wh_lbs_write(iobuf, ws->fhss.lfn_bc_interval, ws->fhss.bsi,
+                        WS_LCP_TAG_FLUS, ws->fhss.lfn_bc_sync_period);
     if (wh_ies->panid)
         ws_wh_panid_write(iobuf, ws->pan_id);
     if (wh_ies->lto) {
@@ -166,7 +167,8 @@ static void ws_write_ies(struct ws_ctx *ws, struct iobuf_write *iobuf,
     if (wp_ies->bs)
         ws_wp_nested_bs_write(iobuf, &ws->fhss);
     if (wp_ies->lcp_flus || wp_ies->lcp_lbs)
-        ws_wp_nested_lcp_write(iobuf, 0, &ws->fhss);
+        // HACK: Re-use unicast LCP-IE for LFN broadcast.
+        ws_wp_nested_lcp_write(iobuf, WS_LCP_TAG_FLUS, &ws->fhss);
     if (wp_ies->pan)
         ws_wp_nested_pan_write(iobuf, wp_ies->pan->pan_size, wp_ies->pan->routing_cost, wp_ies->pan->use_parent_bs_ie,
                                wp_ies->pan->routing_method, wp_ies->pan->lfn_window_style, wp_ies->pan->fan_tps_version);
