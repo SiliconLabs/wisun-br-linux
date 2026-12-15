@@ -105,6 +105,7 @@ static void join_state_3_reconnect_exit(struct wsrd *wsrd)
 {
     trickle_stop(&wsrd->pas_tkl, NULL);
     trickle_stop(&wsrd->pcs_tkl, NULL);
+    timer_stop(NULL, &wsrd->pan_selection_timer);
 }
 
 static void join_state_2_enter(struct wsrd *wsrd)
